@@ -358,4 +358,3 @@ safe_label(Value) ->
 
 to_binary_label(Value) when is_binary(Value) -> Value;
 to_binary_label(Value) -> iolist_to_binary(io_lib:format("~0p", [Value])).
-
