@@ -33,10 +33,15 @@ get_apps() ->
     nova_router:compiled_apps().
 
 %%--------------------------------------------------------------------
--doc "Returns which environment nova is started in. This fetches the environment-variable in sys.config for Nova and returns the value found. Defaults to: dev".
+-doc """
+The environment Nova runs in: the `environment` key of the `nova`
+application, which defaults to `prod`. Routers are asked for
+`routes(Environment)`. Only `dev` turns on what is meant for development, so
+it has to be written out: `{nova, [{environment, dev}]}`.
+""".
 -spec get_environment() -> any().
 get_environment() ->
-    application:get_env(nova, environment, dev).
+    application:get_env(nova, environment, prod).
 
 %%--------------------------------------------------------------------
 -doc "Works as the regular application:get_env/3 but instead of giving a specific application we target the application that started nova.".
