@@ -7,8 +7,7 @@
         ]).
 
 -ifdef(TEST).
--export([format_arity/1,
-         format_stacktrace/1]).
+-export([format_arity/1, format_stacktrace/1]).
 -endif.
 
 
@@ -127,4 +126,3 @@ format_arity(Arity, _) when is_function(Arity)->
     <<"fun">>;
 format_arity(Arity, _) ->
     Arity.
-
