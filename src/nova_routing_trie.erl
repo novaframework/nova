@@ -559,7 +559,7 @@ match([Segment | Rest], Node = #{children := Children}, Bindings) ->
 match_literal(Segment, Rest, Children, Bindings) ->
     case Children of
         #{Segment := Child} -> match(Rest, Child, Bindings);
-        _                   -> error
+        #{}                 -> error
     end.
 
 match_bindings(Segment, Rest, Children, Bindings) when is_binary(Segment) ->
@@ -586,7 +586,7 @@ match_catch_all(Remaining, #{children := Children}, Bindings) ->
                 true  -> {ok, Child, Bindings, Remaining};
                 false -> error
             end;
-        _ ->
+        #{} ->
             error
     end.
 
@@ -597,9 +597,12 @@ is_terminal(#{terminal := Terminal}) ->
 %% method-not-allowed, and the caller needs the list for the Allow header.
 resolve(Comparator, Terminal) ->
     case Terminal of
-        #{Comparator := Payload} -> {ok, Payload};
-        #{'_' := Payload}        -> {ok, Payload};
-        _                        -> {error, comparator_not_found, lists:sort(maps:keys(Terminal))}
+        #{Comparator := Payload} ->
+            {ok, Payload};
+        #{'_' := Payload} ->
+            {ok, Payload};
+        #{} ->
+            {error, comparator_not_found, lists:sort(maps:keys(Terminal))}
     end.
 
 %%====================================================================
