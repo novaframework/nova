@@ -1,0 +1,4 @@
+[linters.undefined_function]
+exclude = [
+    {type = "M", module = "nova_error_dtl"}
+]
