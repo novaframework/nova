@@ -8,6 +8,11 @@
          plugin_info/0
         ]).
 
+-ifdef(TEST).
+-export([modulate_state/3,
+         should_read_body/1]).
+-endif.
+
 %%--------------------------------------------------------------------
 -doc "Pre-request callback".
 -spec pre_request(Req :: cowboy_req:req(), Env :: any(), Options :: map(), State :: any()) ->
@@ -117,6 +122,3 @@ should_read_body([{decode_json_body, true}|_Tl]) -> true;
 should_read_body([{read_urlencoded_body, true}|_Tl]) -> true;
 should_read_body([_|Tl]) -> should_read_body(Tl).
 
--ifdef(TEST).
--compile(export_all).
--endif.

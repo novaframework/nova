@@ -10,6 +10,15 @@
          execute/2
         ]).
 
+-ifdef(TEST).
+-export([add_plugin/1,
+         apply_callback/3,
+         concat_strings/2,
+         insert/6,
+         method_to_binary/1,
+         normalize_plugins/1]).
+-endif.
+
 %% API
 -export([
          compile/1,
@@ -719,6 +728,3 @@ routes(_) ->
 %% =============================
 %% Test cases
 %% ============================
--ifdef(TEST).
--compile(export_all).
--endif.
