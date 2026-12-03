@@ -13,6 +13,12 @@ routes(_Env) ->
                   {"/loop-args", test_loop_handler, #{protocol => cowboy,
                                                       arguments => #{body => <<"loop-args-ok">>}}},
                   {"/stream", test_stream_handler, #{protocol => cowboy}}
+                 ]},
+     #{prefix => "/crashing-plugin",
+       security => false,
+       plugins => [{pre_request, test_crash_plugin, #{}}],
+       routes => [
+                  {"/plain", test_plain_handler, #{protocol => cowboy, methods => [get]}}
                  ]}].
 
 hello(_Req) ->
