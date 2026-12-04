@@ -39,6 +39,31 @@ plugin_info() ->
 
 This plugin injects a UUID into the headers.
 
+## Answering like a controller
+
+A `pre_request` plugin can stop with anything a controller can return:
+
+```erlang
+pre_request(Req, _Env, _Opts, State) ->
+    case authorized(Req) of
+        true ->
+            {ok, Req, State};
+        false ->
+            {stop, {json, 401, #{}, #{error => <<"unauthorized">>}}, Req, State}
+    end.
+```
+
+Nova answers it with the same handler it uses for that controller return, so
+`{json, ...}`, `{status, ...}`, `{ok, ...}`, `{view, ...}`, `{redirect, ...}`,
+`{sendfile, ...}` and any handler registered with `nova_handlers` all work.
+`{ok, ...}` and `{view, ...}` look up the view of the plugin module, or the
+`view` in their options. The rest of the `pre_request` plugins, the controller
+and the `post_request` plugins are skipped.
+
+A websocket return is not available to plugins, and a return with no handler
+is a `500`. `post_request` plugins can only stop with `{reply, ...}`, since the
+controller has already answered.
+
 
 ## Optional callbacks
 
