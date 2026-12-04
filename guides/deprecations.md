@@ -75,8 +75,8 @@ These changes are part of the release that follows 0.18.6.
 The [Upgrading](upgrading.md#defaults-that-changed) guide says who each of
 these affects and how to get the earlier behaviour back.
 
-- **`environment` defaults to `prod`.** It defaulted to `dev`.
-  `nova:get_environment/0` returns `prod` for it, routers are called with
+- **`environment` defaults to `prod`.** It defaulted to `dev`. When it is
+  not set, `nova:get_environment/0` returns `prod`, routers are called with
   `routes(prod)`, and Nova logs one notice at boot.
 
 - **A path that is not canonical is answered with `400`.** A path with an
