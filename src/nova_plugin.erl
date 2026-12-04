@@ -42,6 +42,13 @@ It takes a state as argument and should return ok.
 This function is called before the request is processed. It can modify the request
 and the nova-state. It takes a state and a map of options as arguments and should return
 either `{ok, NewState}`, `{break, NewState}`, `{stop, NewState}`, or `{error, Reason}`.
+
+`{stop, Return, Req, NewState}` with any return a controller can give, such as
+`{json, ...}`, `{status, ...}`, `{ok, ...}`, `{view, ...}`, `{redirect, ...}` or
+`{sendfile, ...}`, answers the request the way that controller return would. A
+plugin's `{ok, ...}` and `{view, ...}` look up the view of the plugin module.
+Every registered handler is called, so what a handler supports is up to its
+implementer. A return with no registered handler is a `500`.
 """.
 -callback pre_request(Req :: cowboy_req:req(), Env :: any(),
                       Options :: map(), PluginState :: any()) ->
@@ -51,6 +58,7 @@ either `{ok, NewState}`, `{break, NewState}`, `{stop, NewState}`, or `{error, Re
     {break, Reply :: reply(), Req0 :: cowboy_req:req(), NewState :: any()} |
     {stop, Req0 :: cowboy_req:req(), NewState :: any()} |
     {stop, Reply :: reply(), Req0 :: cowboy_req:req(), NewState :: any()} |
+    {stop, ControllerReturn :: tuple(), Req0 :: cowboy_req:req(), NewState :: any()} |
     {error, Reason :: term()}.
 -optional_callbacks([pre_request/4]).
 

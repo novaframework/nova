@@ -40,6 +40,14 @@ routes(_Environment) ->
                   {404, fun nova_test_app_controller:not_found/1, #{}}
                  ]},
 
+     %% A group whose pre_request plugin answers like a controller.
+     #{prefix => "/forbidden",
+       plugins => [{pre_request, nova_test_app_plugin, #{}},
+                   {pre_request, nova_test_app_reject_plugin,
+                    #{answer => {json, 403, #{}, #{error => <<"forbidden">>}}}},
+                   {post_request, nova_test_app_plugin, #{}}],
+       routes => [{"/", fun nova_test_app_controller:index/1, #{methods => [get]}}]},
+
      %% A prefixed group behind a security callback.
      #{prefix => "/secure",
        security => fun nova_test_app_security:check/1,
