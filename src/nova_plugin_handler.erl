@@ -80,23 +80,18 @@ handle_reply(_, Req) ->
 
 stop_reply(Reply, _Callback, _CallbackType, Req) when element(1, Reply) =:= reply ->
     handle_reply(Reply, Req);
-stop_reply(Reply, Callback, pre_request, Req) ->
-    case controller_handler(Reply) of
-        {ok, Handler} ->
+stop_reply(Reply, Callback, pre_request, Req) when is_tuple(Reply), tuple_size(Reply) > 0 ->
+    case nova_handlers:get_handler(element(1, Reply)) of
+        {ok, Handler} when is_function(Handler, 3) ->
             {ok, Req0} = Handler(Reply, Callback, Req),
             Req0;
-        {error, not_found} ->
+        _ ->
             {module, Plugin} = erlang:fun_info(Callback, module),
             ?LOG_ERROR(#{msg => <<"Plugin stopped with an unsupported return">>, plugin => Plugin, return => Reply}),
             Req#{resp_status_code => 500}
     end;
-stop_reply(Reply, _Callback, post_request, Req) ->
+stop_reply(Reply, _Callback, _CallbackType, Req) ->
     handle_reply(Reply, Req).
-
-controller_handler(Reply) when is_tuple(Reply), tuple_size(Reply) > 0, element(1, Reply) =/= ws ->
-    nova_handlers:get_handler(element(1, Reply));
-controller_handler(_) ->
-    {error, not_found}.
 
 
 

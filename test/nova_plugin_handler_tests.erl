@@ -369,20 +369,22 @@ stop_redirect_test_() ->
         ?assertEqual(<<"/login">>, maps:get(<<"location">>, maps:get(resp_headers, Req1)))
     end}.
 
-stop_ws_is_500_test_() ->
+stop_custom_handler_test_() ->
     {setup, ?SETUP, ?CLEANUP, fun() ->
+        nova_handlers:register_handler(teapot, fun(_Reply, _Callback, R) -> {ok, R#{resp_status_code => 418}} end),
+        _ = sys:get_state(nova_handlers),
         P = fun(R, _Env, _Opts, _State) ->
-            {stop, {ws, #{}}, R, #{}}
+            {stop, {teapot}, R, #{}}
         end,
         Req = req([{pre_request, [plugin(P)]}]),
         {stop, Req1} = nova_plugin_handler:execute(Req, env()),
-        ?assertEqual(500, maps:get(resp_status_code, Req1))
+        ?assertEqual(418, maps:get(resp_status_code, Req1))
     end}.
 
 stop_unknown_is_500_test_() ->
     {setup, ?SETUP, ?CLEANUP, fun() ->
         P = fun(R, _Env, _Opts, _State) ->
-            {stop, {websocket, #{}}, R, #{}}
+            {stop, {no_such_handler, #{}}, R, #{}}
         end,
         Req = req([{pre_request, [plugin(P)]}]),
         {stop, Req1} = nova_plugin_handler:execute(Req, env()),

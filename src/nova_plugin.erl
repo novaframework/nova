@@ -47,7 +47,8 @@ either `{ok, NewState}`, `{break, NewState}`, `{stop, NewState}`, or `{error, Re
 `{json, ...}`, `{status, ...}`, `{ok, ...}`, `{view, ...}`, `{redirect, ...}` or
 `{sendfile, ...}`, answers the request the way that controller return would. A
 plugin's `{ok, ...}` and `{view, ...}` look up the view of the plugin module.
-A websocket return, or one with no handler, is a `500`.
+Every registered handler is called, so what a handler supports is up to its
+implementer. A return with no registered handler is a `500`.
 """.
 -callback pre_request(Req :: cowboy_req:req(), Env :: any(),
                       Options :: map(), PluginState :: any()) ->
