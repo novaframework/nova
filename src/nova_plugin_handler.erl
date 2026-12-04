@@ -61,7 +61,8 @@ run_plugins([{Callback, Options}|Tl], CallbackType, Req, Env) when is_function(C
             Req0 = Req#{crash_info => #{class => Class,
                                         reason => Reason,
                                         stacktrace => Stacktrace}},
-            nova_router:render_status_page('_', 500, #{}, Req0, Env)
+            {ok, Req1, Env1} = nova_router:render_status_page('_', 500, #{}, Req0, Env),
+            {ok, Req1, Env1#{plugin_state => CallbackType}}
     end.
 
 handle_reply({reply, Body}, Req) ->

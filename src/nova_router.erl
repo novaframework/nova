@@ -566,7 +566,7 @@ render_status_page(Host, StatusCode, Data, Req, Env) ->
                       bindings => Bindings}
                 }
         end,
-    {ok, Req0#{resp_status_code => StatusCode}, Env0}.
+    {ok, Req0#{resp_status_code => StatusCode}, maps:remove(cowboy_handler, Env0)}.
 
 
 insert_opts(T) ->
