@@ -52,7 +52,7 @@ run_plugins([{Callback, Options}|Tl], CallbackType, Req, Env) when is_function(C
                 {stop, Req0, _State0} ->
                     {stop, Req0};
                 {stop, Reply, Req0, _State0} ->
-                    Req1 = handle_reply(Reply, Req0),
+                    Req1 = stop_reply(Reply, Callback, CallbackType, Req0),
                     %% Since we are stopping we need to send the statuscode to the requester. This is a special case for stop.
                     StatusCode = maps:get(resp_status_code, Req1, 200),
                     cowboy_req:reply(StatusCode, Req1),
@@ -77,6 +77,26 @@ handle_reply({reply, Status, Headers, Body}, Req) ->
     Req1#{resp_status_code => Status};
 handle_reply(_, Req) ->
     Req.
+
+stop_reply(Reply, _Callback, _CallbackType, Req) when element(1, Reply) =:= reply ->
+    handle_reply(Reply, Req);
+stop_reply(Reply, Callback, pre_request, Req) ->
+    case controller_handler(Reply) of
+        {ok, Handler} ->
+            {ok, Req0} = Handler(Reply, Callback, Req),
+            Req0;
+        {error, not_found} ->
+            {module, Plugin} = erlang:fun_info(Callback, module),
+            ?LOG_ERROR(#{msg => <<"Plugin stopped with an unsupported return">>, plugin => Plugin, return => Reply}),
+            Req#{resp_status_code => 500}
+    end;
+stop_reply(Reply, _Callback, post_request, Req) ->
+    handle_reply(Reply, Req).
+
+controller_handler(Reply) when is_tuple(Reply), tuple_size(Reply) > 0, element(1, Reply) =/= ws ->
+    nova_handlers:get_handler(element(1, Reply));
+controller_handler(_) ->
+    {error, not_found}.
 
 
 
