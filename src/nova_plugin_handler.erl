@@ -53,10 +53,7 @@ run_plugins([{Callback, Options}|Tl], CallbackType, Req, Env) when is_function(C
                     {stop, Req0};
                 {stop, Reply, Req0, _State0} ->
                     Req1 = stop_reply(Reply, Callback, CallbackType, Req0),
-                    %% Since we are stopping we need to send the statuscode to the requester. This is a special case for stop.
-                    StatusCode = maps:get(resp_status_code, Req1, 200),
-                    cowboy_req:reply(StatusCode, Req1),
-                    {stop, Req1}
+                    {stop, nova_handler:reply(Req1)}
             end
     catch
         Class:Reason:Stacktrace ->

@@ -188,3 +188,21 @@ terminate_with_callback_test_() ->
         ?assertEqual(ok, nova_handler:terminate(normal, #{}, fun erlang:date/0))
     end}.
 
+
+%%====================================================================
+%% reply/1
+%%====================================================================
+
+reply_status_test_() ->
+    {setup, ?SETUP, ?CLEANUP, fun() ->
+        Req = nova_test_helper:mock_req(<<"GET">>, <<"/">>),
+        ?assertMatch(#{resp_status_code := 418}, nova_handler:reply(Req#{resp_status_code => 418})),
+        ?assert(meck:called(cowboy_req, reply, [418, '_']))
+    end}.
+
+reply_default_test_() ->
+    {setup, ?SETUP, ?CLEANUP, fun() ->
+        Req = nova_test_helper:mock_req(<<"GET">>, <<"/">>),
+        ?assertMatch(#{resp_status_code := 200}, nova_handler:reply(maps:remove(resp_status_code, Req))),
+        ?assert(meck:called(cowboy_req, reply, [200, '_']))
+    end}.
