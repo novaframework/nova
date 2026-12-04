@@ -67,10 +67,9 @@ the one the header names first wins, and JSON when one range covers both, as
 
 The `500` page has a title and a generic message, in every environment. The
 class and the reason of the crash and the stacktrace are only added when
-`environment` is set to `dev` under `nova`. `environment` defaults
-to `prod`. The stacktrace also needs
-`{use_stacktrace, true}`. Without it, Nova logs a hint about the setting
-with the first such page in `dev`, once per node.
+`environment` under `nova` is `dev`, not its default `prod`. The stacktrace
+also needs `{use_stacktrace, true}`. Without it, Nova logs a hint about the
+setting with the first such page in `dev`, once per node.
 
 `{render_error_pages, false}` under `nova` turns the pages that come with
 Nova off. It is read when one of those pages is rendered and nowhere else, so
