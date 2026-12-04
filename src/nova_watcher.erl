@@ -208,9 +208,7 @@ format_status(Status) ->
 
 simple_ls_test_() ->
     {setup,
-     fun() ->
-             ?MODULE:start_link()
-     end,
+     fun ?MODULE:start_link/0,
      fun(_) ->
              ?MODULE:stop()
      end,

@@ -64,12 +64,12 @@ pre_encode(Data, Config) ->
     maps:fold(
         fun
             (K, V, Acc) when is_map(V) ->
-                maps:put(jsonify(K), pre_encode(V, Config), Acc);
+                Acc#{jsonify(K) => pre_encode(V, Config)};
             % assume list of maps
             (K, Vs, Acc) when is_list(Vs), is_map(hd(Vs)) ->
-                maps:put(jsonify(K), [pre_encode(V, Config) || V <- Vs, is_map(V)], Acc);
+                Acc#{jsonify(K) => [pre_encode(V, Config) || V <- Vs, is_map(V)]};
             (K, V, Acc) ->
-                maps:put(jsonify(K), jsonify(V), Acc)
+                Acc#{jsonify(K) => jsonify(V)}
         end,
         maps:new(),
         Data
@@ -349,7 +349,7 @@ jsonify_types_test() ->
     %% pid
     ?assert(is_binary(jsonify(self()))),
     %% function
-    ?assert(is_binary(jsonify(fun erlang:now/0))),
+    ?assert(is_binary(jsonify(fun erlang:self/0))),
     %% list (string)
     ?assertEqual(<<"hello">>, jsonify("hello")),
     %% list (non-string, falls through to io_lib:format)

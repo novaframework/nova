@@ -133,7 +133,5 @@ get_session_id(Req) ->
     end.
 
 generate_session_id() ->
-    SessionId =
-        << <<X:8/unsigned-integer>> ||
-            X <- [ rand:uniform(255) || _ <- lists:seq(0, 31) ] >>,
+    SessionId = << <<(rand:uniform(255)):8/unsigned-integer>> || _ <- lists:seq(0, 31) >>,
     {ok, base64:encode(SessionId)}.

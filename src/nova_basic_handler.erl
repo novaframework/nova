@@ -11,6 +11,10 @@
          handle_ws/2
         ]).
 
+-ifdef(TEST).
+-export([get_view_name/1]).
+-endif.
+
 -include_lib("kernel/include/logger.hrl").
 
 -ifdef(TEST).
@@ -319,6 +323,3 @@ get_view_name([]) ->
 get_view_name([H|T]) ->
     [H|get_view_name(T)].
 
--ifdef(TEST).
--compile(export_all).
--endif.

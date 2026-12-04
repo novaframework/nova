@@ -5,8 +5,15 @@
 
 -include_lib("common_test/include/ct.hrl").
 
--compile(export_all).
--compile(nowarn_export_all).
+-export([all/0,
+         init_per_suite/1,
+         end_per_suite/1,
+         regular_route_still_works/1,
+         plain_cowboy_handler/1,
+         loop_cowboy_handler/1,
+         handler_arguments/1,
+         streaming_handler/1,
+         method_restriction/1]).
 
 -define(PORT, 10080).
 
@@ -32,8 +39,8 @@ end_per_suite(_Config) ->
     %% table (it belongs to the bootstrap listener for the life of the
     %% node), so a stale route here would otherwise leak into whichever
     %% suite boots nova next.
-    catch persistent_term:erase(nova_dispatch),
-    catch persistent_term:erase(nova_apps),
+    _ = persistent_term:erase(nova_dispatch),
+    _ = persistent_term:erase(nova_apps),
     ok.
 
 %% Sanity check - ordinary nova routes are unaffected.

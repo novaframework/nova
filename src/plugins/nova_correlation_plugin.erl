@@ -42,7 +42,6 @@ The plugin defines a field called `correlation_id` in the request object for con
          post_request/4,
          plugin_info/0]).
 
--include_lib("kernel/include/logger.hrl").
 
 %%--------------------------------------------------------------------
 -doc "Pre-request callback to either pick up correlation id from request headers or generate a new uuid correlation id.".

@@ -7,7 +7,6 @@
         ]).
 
 -include_lib("kernel/include/logger.hrl").
--include("../include/nova.hrl").
 
 execute(Req, Env = #{secure := false}) ->
     {ok, Req, Env};
