@@ -21,7 +21,8 @@
          relative_file_after_the_working_directory_changed/1,
          root_link_changed_after_the_boot/1,
          root_removed_after_the_boot/1,
-         file_under_a_removed_root_logs_the_root_once/1
+         file_under_a_removed_root_logs_the_root_once/1,
+         unreadable_directories_log_the_root_once/1
         ]).
 
 -include_lib("common_test/include/ct.hrl").
@@ -48,7 +49,8 @@ all() ->
      relative_file_after_the_working_directory_changed,
      root_link_changed_after_the_boot,
      root_removed_after_the_boot,
-     file_under_a_removed_root_logs_the_root_once
+     file_under_a_removed_root_logs_the_root_once,
+     unreadable_directories_log_the_root_once
     ].
 
 init_per_suite(Config) ->
@@ -229,3 +231,26 @@ file_under_a_removed_root_logs_the_root_once(Config) ->
     ?assertMatch([{404, _}, {404, _}], Results),
     ?assertMatch([#{msg := ~"Static directory cannot be served", directory := Removed, reason := enoent}],
                  nova_test_log:errors(Events)).
+
+%% The directory comes from the request, so it is logged but not what makes
+%% the line once: a client asking for many of them gets one line per root.
+unreadable_directories_log_the_root_once(Config) ->
+    Port = ?config(port, Config),
+    Root = filename:join(?config(base, Config), "root"),
+    Locked = [filename:join(Root, Name) || Name <- ["locked-a", "locked-b"]],
+    [ok = file:make_dir(Dir) || Dir <- Locked],
+    [ok = file:change_mode(Dir, 8#000) || Dir <- Locked],
+    try file:list_dir(hd(Locked)) of
+        {ok, _} ->
+            {skip, "running as a user that reads any directory"};
+        {error, eacces} ->
+            {Results, Events} = nova_test_log:collect(fun() ->
+                                                              [nova_test_listener:get(Port, "/files/locked-a"),
+                                                               nova_test_listener:get(Port, "/files/locked-b")]
+                                                      end),
+            ?assertMatch([{404, _}, {404, _}], Results),
+            ?assertMatch([#{msg := ~"Static directory cannot be served", root := Root, reason := eacces}],
+                         nova_test_log:errors(Events))
+    after
+        [ok = file:change_mode(Dir, 8#755) || Dir <- Locked]
+    end.

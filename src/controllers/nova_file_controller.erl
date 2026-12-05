@@ -116,13 +116,13 @@ serve_dir(Resolved, #{extra_state := #{pathinfo := Pathinfo, options := Options}
         error ->
             not_found(Resolved)
     end;
-serve_dir({_RootSegments, DirSegments} = Resolved, #{path := Path, extra_state := #{options := Options}} = Req) ->
+serve_dir({RootSegments, DirSegments} = Resolved, #{path := Path, extra_state := #{options := Options}} = Req) ->
     Filepath = filename:join(DirSegments),
     case file:list_dir(Filepath) of
         {ok, Files} ->
             serve_index(Files, Filepath, Resolved, Path, Options, Req);
         {error, Reason} ->
-            unusable_root(Filepath, Reason),
+            unusable_dir(filename:join(RootSegments), Filepath, Reason),
             {status, 404}
     end;
 serve_dir(_Resolved, _Req) ->
@@ -166,6 +166,16 @@ unusable_root(Directory, Reason) ->
     case nova_once:first(Key) of
         true ->
             ?LOG_ERROR(#{msg => ~"Static directory cannot be served", directory => Directory, reason => Reason});
+        false ->
+            ok
+    end.
+
+unusable_dir(Root, Directory, Reason) ->
+    Key = {?MODULE, unusable_dir, Root},
+    case nova_once:first(Key) of
+        true ->
+            ?LOG_ERROR(#{msg => ~"Static directory cannot be served", root => Root, directory => Directory,
+                         reason => Reason});
         false ->
             ok
     end.
