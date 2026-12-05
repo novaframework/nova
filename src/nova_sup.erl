@@ -121,6 +121,7 @@ init([]) ->
 
     Environment = nova:get_environment(),
 
+    ok = nova_once:init(),
     nova_pubsub:start(),
 
     ?LOG_NOTICE(#{msg => <<"Starting nova">>, environment => Environment}),
