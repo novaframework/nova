@@ -13,7 +13,8 @@
          secret/1,
          auth_data/1,
          host/1,
-         not_found/1
+         not_found/1,
+         slow/1
         ]).
 
 index(_Req) ->
@@ -54,3 +55,12 @@ host(_Req) ->
 
 not_found(_Req) ->
     {status, 404, #{<<"content-type">> => <<"text/plain">>}, <<"custom not found">>}.
+
+%% Holds the request in flight until the test that is registered as
+%% nova_drain_SUITE lets it reply.
+slow(_Req) ->
+    nova_drain_SUITE ! {in_flight, self()},
+    receive
+        reply -> ok
+    end,
+    {status, 200, #{<<"content-type">> => <<"text/plain">>}, <<"done">>}.

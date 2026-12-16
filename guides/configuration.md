@@ -35,7 +35,8 @@ Following parameters should be defined under the `nova`-key in your *sys.config*
 | `bootstrap_application` | Define which application to bootstrap with Nova. This should be the name of your application. | `atom()` | *Will crash if not defined* |
 | `cowboy_configuration` | If you need some additional configuration done to Cowboy this is the place. Check `nova_sup` module to learn which keys that can be defined. | `map()` | `#{}` |
 | `shutdown_delay` | Milliseconds to wait before suspending the listener during shutdown. Useful for letting load balancers drain traffic. See the [Graceful shutdown](graceful-shutdown.md) guide. | `integer()` | `0` |
-| `shutdown_drain_timeout` | Maximum milliseconds to wait for active connections to finish during shutdown. See the [Graceful shutdown](graceful-shutdown.md) guide. | `integer()` | `15000` |
+| `shutdown_close_window` | How long, in milliseconds, responses carry `connection: close` during shutdown, so keep-alive connections close after their next response. Keep it a bit longer than Cowboy's `request_timeout`. See the [Graceful shutdown](graceful-shutdown.md) guide. | `integer()` | `6000` |
+| `shutdown_drain_timeout` | How long, in milliseconds, connections get to finish their requests and close after the close window. Connections still open after it are killed, requests in flight included. See the [Graceful shutdown](graceful-shutdown.md) guide. | `integer()` | `15000` |
 
 ## Application parameters
 

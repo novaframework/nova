@@ -98,7 +98,7 @@ get_started_applications() ->
         App <- Apps].
 
 %%--------------------------------------------------------------------
--doc "Every Cowboy listener Nova has started. Used by the graceful shutdown in nova_app, which has to drain all of them and not just the first.".
+-doc "Every Cowboy listener Nova has started. Used by the graceful shutdown in nova_drain, which has to drain all of them and not just the first.".
 -spec listeners() -> [ranch:ref()].
 listeners() ->
     [Ref || #nova_listener{ref = Ref} <- all_listeners()].
@@ -343,7 +343,14 @@ cowboy_options(Configuration, DispatchKey, Dispatch) ->
                cowboy_stream_h],
     StreamHandlers = maps:get(stream_handlers, Configuration, StreamH),
     MiddlewareHandlers = maps:get(middleware_handlers, Configuration, Middlewares),
-    Options = maps:get(options, Configuration, #{compress => true}),
+    %% On shutdown, Cowboy sends HTTP/2 clients a GOAWAY and, by default, resets
+    %% streams that haven't finished 4 s later (1 s goaway_initial_timeout plus
+    %% 3 s goaway_complete_timeout). With infinity as Nova's default, HTTP/2
+    %% requests get as long to finish as HTTP/1.1 requests do: the
+    %% shutdown_drain_timeout of nova_drain, or Ranch's shutdown when something
+    %% else stops the listener. The listener's own options can still set it.
+    Options = maps:merge(#{goaway_complete_timeout => infinity},
+                         maps:get(options, Configuration, #{compress => true})),
 
     %% nova_router reads its routing table out of the Env, so a listener always
     %% carries the key of the table it serves.

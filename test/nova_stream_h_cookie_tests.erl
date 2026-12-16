@@ -54,10 +54,12 @@ malformed_cookie_header_over_a_socket_test_() ->
              end
      end}.
 
-%% Only the headers matter to nova_stream_h:init/3 here.
+%% Besides the ref, which every Cowboy request has, only the headers matter
+%% to nova_stream_h:init/3 here.
 -spec req(binary()) -> dynamic().
 req(Cookie) ->
-    #{headers => #{~"cookie" => Cookie, ~"authorization" => <<"Bearer " ?TOKEN>>}}.
+    #{ref => ?MODULE,
+      headers => #{~"cookie" => Cookie, ~"authorization" => <<"Bearer " ?TOKEN>>}}.
 
 -spec too_many_cookies() -> binary().
 too_many_cookies() ->

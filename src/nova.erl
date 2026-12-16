@@ -12,11 +12,43 @@
          set_env/2,
          use_stacktrace/1,
          format_stacktrace/1,
-         detect_language/0
+         detect_language/0,
+         drain/0
         ]).
 
 -type state() :: any().
 -export_type([state/0]).
+
+%%--------------------------------------------------------------------
+-doc """
+Runs the same drain Nova runs when it stops: see the
+[graceful shutdown](graceful-shutdown.md) guide.
+
+OTP stops applications in the reverse order it started them, so your
+application and the applications started after Nova, such as a database
+pool, stop before Nova and its listeners do. A request that reaches a stopped
+process or a closed pool in that time fails. To prevent that, call
+`nova:drain/0` from your application's `prep_stop/1`, so the listeners are
+drained before your application stops:
+
+```erlang
+prep_stop(State) ->
+    nova:drain(),
+    State.
+```
+
+Nova's own drain then finds nothing left to do. Call it only once, from
+`prep_stop/1`: two drains at the same time get in each other's way. Takes up
+to `shutdown_delay` + `shutdown_close_window` + `shutdown_drain_timeout`
+milliseconds.
+
+The listeners stay stopped until Nova itself restarts. If your application
+can be stopped and started again while Nova keeps running, see the guide for
+how to drain only when the node shuts down.
+""".
+-spec drain() -> ok.
+drain() ->
+    nova_drain:drain().
 
 %%--------------------------------------------------------------------
 -doc "Returns the name of the main bw-application (The one that started everything)".
