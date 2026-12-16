@@ -258,6 +258,15 @@ render_status_page_fallback_test_() ->
         ?assertEqual(false, maps:get(secure, Env1))
     end}.
 
+render_status_page_drops_cowboy_handler_test_() ->
+    {setup, ?SETUP, ?CLEANUP, fun() ->
+        Req = nova_test_helper:mock_req(<<"GET">>, <<"/">>),
+        Env = #{cowboy_handler => some_handler, arguments => #{}},
+        {ok, _Req1, Env1} = nova_router:render_status_page('_', 404, #{}, Req, Env),
+        ?assertNot(maps:is_key(cowboy_handler, Env1)),
+        ?assertMatch(F when is_function(F), maps:get(callback, Env1))
+    end}.
+
 render_status_page_2_test_() ->
     {setup, ?SETUP, ?CLEANUP, fun() ->
         Req = nova_test_helper:mock_req(<<"GET">>, <<"/">>),

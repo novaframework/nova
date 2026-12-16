@@ -192,9 +192,10 @@ plugin_crash_test_() ->
             error(boom)
         end,
         Req = req([{pre_request, [plugin(P)]}]),
-        {ok, Req1, _Env1} = nova_plugin_handler:execute(Req, env()),
+        {ok, Req1, Env1} = nova_plugin_handler:execute(Req, env()),
         ?assertEqual(500, maps:get(resp_status_code, Req1)),
-        ?assert(is_map(maps:get(crash_info, Req1)))
+        ?assert(is_map(maps:get(crash_info, Req1))),
+        ?assertEqual(pre_request, maps:get(plugin_state, Env1))
     end}.
 
 %%====================================================================

@@ -13,7 +13,8 @@
          loop_cowboy_handler/1,
          handler_arguments/1,
          streaming_handler/1,
-         method_restriction/1]).
+         method_restriction/1,
+         plugin_crash_skips_handler/1]).
 
 -define(PORT, 10080).
 
@@ -23,7 +24,8 @@ all() ->
      loop_cowboy_handler,
      handler_arguments,
      streaming_handler,
-     method_restriction].
+     method_restriction,
+     plugin_crash_skips_handler].
 
 init_per_suite(Config) ->
     application:load(nova),
@@ -74,6 +76,13 @@ streaming_handler(_Config) ->
 %% The methods-option restricts cowboy-routes just like regular routes.
 method_restriction(_Config) ->
     {405, _} = request(post, "/plain"),
+    ok.
+
+%% A crashing pre_request plugin answers with the 500 status page and the
+%% cowboy handler does not run.
+plugin_crash_skips_handler(_Config) ->
+    {500, Body} = request(get, "/crashing-plugin/plain"),
+    false = lists:prefix("plain-ok", Body),
     ok.
 
 %%%%%%%%%%%%%%%%%%%%%%%%
