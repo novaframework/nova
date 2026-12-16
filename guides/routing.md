@@ -125,6 +125,38 @@ Example:
 {"/with-index/[...]", "assets/another-dir", #{index_files => ["index.html"]}}
 ```
 
+### Status code routes
+
+A route whose first element is a status code instead of a path names the
+controller that answers with that status. Nova has its own `404` and `500`
+routes, and an application can replace them or add others:
+
+```erlang
+{404, fun error_controller:not_found/1, #{}},
+{405, fun error_controller:not_allowed/1, #{}}
+```
+
+Nova runs a status route when the router finds no route (`404`) or no route
+for the method (`405`), and when a `pre_request` plugin crashes (`500`):
+
+```erlang
+-module(error_controller).
+-export([not_found/1, not_allowed/1]).
+
+not_found(_Req) ->
+    {json, 404, #{}, #{error => <<"not_found">>}}.
+
+not_allowed(_Req) ->
+    {json, 405, #{}, #{error => <<"method_not_allowed">>}}.
+```
+
+A status route serves the whole application on its host, whatever the prefix
+of the group it is in.
+
+A controller that returns `{status, Status}`, a `pre_request` plugin that stops
+with it and a security callback that returns `false` do not run the status
+route; they answer with the bare status.
+
 ## How to create routes
 
 A route consists of three different components:
