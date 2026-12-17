@@ -73,7 +73,7 @@ drain(Listeners0, #{delay := Delay, window := Window, timeout := Timeout}) ->
                     ok
             end,
             ?LOG_NOTICE(#{msg => <<"Suspending listeners">>, listeners => Listeners}),
-            _ = [ranch:suspend_listener(Listener) || Listener <- Listeners],
+            [suspend(Listener) || Listener <- Listeners],
             Start = erlang:monotonic_time(millisecond),
             [start_closing(Listener) || Listener <- Listeners],
             try
@@ -145,8 +145,23 @@ exists(Listener) ->
         _Class:_Reason -> false
     end.
 
+%% remove_application/1 can stop a listener while it is drained, so neither
+%% suspending a listener nor listing its connections may end the drain early.
+suspend(Listener) ->
+    try ranch:suspend_listener(Listener) of
+        _Result -> ok
+    catch
+        _Class:_Reason -> ok
+    end.
+
 connections(Listeners) ->
-    lists:append([ranch:procs(Listener, connections) || Listener <- Listeners]).
+    lists:append([procs(Listener) || Listener <- Listeners]).
+
+procs(Listener) ->
+    try ranch:procs(Listener, connections)
+    catch
+        _Class:_Reason -> []
+    end.
 
 start_closing(Listener) ->
     persistent_term:put(closing_key(Listener), true).

@@ -22,6 +22,7 @@
          drain_outlives_its_caller/1,
          new_listener_does_not_close/1,
          second_drain_waits_for_the_first/1,
+         listener_removed_while_draining/1,
          window_ends_after_its_time/1,
          serves_during_delay/1,
          drains_once/1
@@ -48,6 +49,7 @@ all() ->
      drain_outlives_its_caller,
      new_listener_does_not_close,
      second_drain_waits_for_the_first,
+     listener_removed_while_draining,
      window_ends_after_its_time,
      serves_during_delay,
      drains_once
@@ -332,6 +334,23 @@ second_drain_waits_for_the_first(Config) ->
     ?assertMatch({response, nofin, 200, _}, gun:await(Conn, StreamRef)),
     _ = await_drain(First),
     _ = await_drain(Second).
+
+listener_removed_while_draining(Config) ->
+    Port = free_port(),
+    {ok, nova_test_sub_app, _Host, Port} =
+        nova_sup:add_application(nova_test_sub_app, #{port => Port}),
+    Conn = gun_open(Config, http),
+    StreamRef = gun:get(Conn, "/slow"),
+    Handler = await_in_flight(),
+    Drain = start_drain(#{window => 5000}),
+    await_closing(Config),
+    ok = nova_sup:remove_application(nova_test_sub_app),
+    timer:sleep(200),
+    Handler ! reply,
+    ?assertMatch({response, nofin, 200, _}, gun:await(Conn, StreamRef)),
+    %% The drain carries on with the listener that is left.
+    _ = await_drain(Drain),
+    ?assertEqual([], nova_sup:listeners()).
 
 window_ends_after_its_time(Config) ->
     %% A connection that sends nothing more stays open for the whole window
