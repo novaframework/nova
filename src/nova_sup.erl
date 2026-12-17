@@ -17,7 +17,8 @@ Each listener owns its own routing table, so an application started on a second 
          add_application/2,
          remove_application/1,
          get_started_applications/0,
-         listeners/0
+         listeners/0,
+         stop_listener/1
         ]).
 
 %% Supervisor callbacks
@@ -98,10 +99,26 @@ get_started_applications() ->
         App <- Apps].
 
 %%--------------------------------------------------------------------
--doc "Every Cowboy listener Nova has started. Used by the graceful shutdown in nova_app, which has to drain all of them and not just the first.".
+-doc "Every Cowboy listener Nova has started. Used by the graceful shutdown in nova_drain, which has to drain all of them and not just the first.".
 -spec listeners() -> [ranch:ref()].
 listeners() ->
     [Ref || #nova_listener{ref = Ref} <- all_listeners()].
+
+%%--------------------------------------------------------------------
+-doc false.
+%% Stops a listener and removes its row and its routing table, as
+%% remove_application/1 does, so add_application/2 starts a new listener on
+%% its port, with fresh routes. For nova_drain.
+-spec stop_listener(ranch:ref()) -> ok.
+stop_listener(Ref) ->
+    _ = cowboy:stop_listener(Ref),
+    _ = [begin
+             true = ets:delete(?NOVA_LISTENERS_TABLE, Bind),
+             ok = nova_router:delete_dispatch(DispatchKey)
+         end
+         || #nova_listener{ref = R, bind = Bind, dispatch_key = DispatchKey} <- all_listeners(),
+            R =:= Ref],
+    ok.
 
 %%%===================================================================
 %%% Supervisor callbacks
@@ -343,7 +360,16 @@ cowboy_options(Configuration, DispatchKey, Dispatch) ->
                cowboy_stream_h],
     StreamHandlers = maps:get(stream_handlers, Configuration, StreamH),
     MiddlewareHandlers = maps:get(middleware_handlers, Configuration, Middlewares),
-    Options = maps:get(options, Configuration, #{compress => true}),
+    %% On shutdown, Cowboy sends HTTP/2 clients a GOAWAY and resets streams that
+    %% haven't finished goaway_initial_timeout (1 s) plus goaway_complete_timeout
+    %% later. Cowboy's default of 3 s for the latter would cut HTTP/2 requests
+    %% off long before nova_drain does, so Nova's default is
+    %% shutdown_drain_timeout instead, read when the listener starts. nova_drain,
+    %% or Ranch when something else stops the listener, kills the connection
+    %% before that. Cowboy's own limit is for a connection asked to close that
+    %% nobody kills. The listener's own options can still set it.
+    Options = maps:merge(#{goaway_complete_timeout => nova_drain:drain_timeout()},
+                         maps:get(options, Configuration, #{compress => true})),
 
     %% nova_router reads its routing table out of the Env, so a listener always
     %% carries the key of the table it serves.
@@ -361,6 +387,7 @@ cowboy_options(Configuration, DispatchKey, Dispatch) ->
 
 %% Returns {ok, IsTls} so the caller can record how the listener was bound.
 bind(Ref, Host, Port, Configuration, CowboyOptions) ->
+    ok = nova_drain:stop_closing(Ref),
     case maps:get(use_ssl, Configuration, false) of
         false ->
             case cowboy:start_clear(Ref, [{port, Port}, {ip, Host}], CowboyOptions) of
