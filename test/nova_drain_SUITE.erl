@@ -19,6 +19,8 @@
          drains_every_listener/1,
          listener_options_set_goaway_complete_timeout/1,
          forgets_drained_listeners/1,
+         drain_outlives_its_caller/1,
+         new_listener_does_not_close/1,
          window_ends_after_its_time/1,
          serves_during_delay/1,
          drains_once/1
@@ -42,6 +44,8 @@ all() ->
      drains_every_listener,
      listener_options_set_goaway_complete_timeout,
      forgets_drained_listeners,
+     drain_outlives_its_caller,
+     new_listener_does_not_close,
      window_ends_after_its_time,
      serves_during_delay,
      drains_once
@@ -274,6 +278,39 @@ forgets_drained_listeners(Config) ->
         Conn = gun_open([{listener, Sub} | Config], http),
         ?assertMatch({200, _}, get(Conn, "/hello"))
     after
+        nova_sup:remove_application(nova_test_sub_app)
+    end.
+
+drain_outlives_its_caller(Config) ->
+    Conn = gun_open(Config, http),
+    StreamRef = gun:get(Conn, "/slow"),
+    Handler = await_in_flight(),
+    Drain = start_drain(#{window => 5000}),
+    await_closing(Config),
+    unlink(Drain),
+    exit(Drain, kill),
+    Handler ! reply,
+    ?assertMatch({response, nofin, 200, _}, gun:await(Conn, StreamRef)),
+    %% The drain finishes anyway: it stops the listener and then clears the
+    %% flag, so wait for both.
+    wait_until(fun() ->
+                       nova_sup:listeners() =:= [] andalso
+                           not nova_drain:closing(?config(listener, Config))
+               end, drain_not_finished).
+
+new_listener_does_not_close(Config) ->
+    Port = free_port(),
+    Ref = {nova_listener, nova_test_sub_app, Port},
+    %% As a drain killed before its after clause ran would leave it.
+    persistent_term:put({nova_drain, closing, Ref}, true),
+    {ok, nova_test_sub_app, _Host, Port} =
+        nova_sup:add_application(nova_test_sub_app, #{port => Port}),
+    try
+        Conn = gun_open([{port, Port}, {listener, Ref} | Config], http),
+        {200, Headers} = get(Conn, "/hello"),
+        ?assertEqual(false, lists:keyfind(<<"connection">>, 1, Headers))
+    after
+        _ = persistent_term:erase({nova_drain, closing, Ref}),
         nova_sup:remove_application(nova_test_sub_app)
     end.
 

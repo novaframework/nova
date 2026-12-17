@@ -8,7 +8,8 @@
 -export([
          drain/0,
          drain_timeout/0,
-         closing/1
+         closing/1,
+         stop_closing/1
         ]).
 
 %% The shutdown_* keys of the nova application, in milliseconds.
@@ -20,12 +21,19 @@
 %% Drains every listener Nova has started that still exists, with the
 %% `shutdown_delay`, `shutdown_close_window` and `shutdown_drain_timeout` of
 %% the `nova` application. A no-op when they have all been stopped already.
+%%
+%% Runs in a process of its own, so the drain finishes even if the caller is
+%% killed, as a request handler calling it is when the drain closes its
+%% connection. Otherwise the listeners would stay suspended.
 -spec drain() -> ok.
 drain() ->
-    drain(nova_sup:listeners(),
-          #{delay => application:get_env(nova, shutdown_delay, 0),
-            window => application:get_env(nova, shutdown_close_window, 6000),
-            timeout => drain_timeout()}).
+    Opts = #{delay => application:get_env(nova, shutdown_delay, 0),
+             window => application:get_env(nova, shutdown_close_window, 6000),
+             timeout => drain_timeout()},
+    {Pid, Monitor} = spawn_monitor(fun() -> drain(nova_sup:listeners(), Opts) end),
+    receive
+        {'DOWN', Monitor, process, Pid, _Reason} -> ok
+    end.
 
 %%--------------------------------------------------------------------
 %% The `shutdown_drain_timeout` of the `nova` application, in milliseconds.
@@ -94,6 +102,15 @@ drain(Listeners0, #{delay := Delay, window := Window, timeout := Timeout}) ->
 closing(Listener) ->
     persistent_term:get(closing_key(Listener), false).
 
+%%--------------------------------------------------------------------
+%% Stops adding `connection: close` on the listener. nova_sup also calls it
+%% when it starts a listener, as listener names are reused and a drain killed
+%% before its after clause ran would leave the flag set.
+-spec stop_closing(ranch:ref()) -> ok.
+stop_closing(Listener) ->
+    _ = persistent_term:erase(closing_key(Listener)),
+    ok.
+
 %%====================================================================
 %% Internal functions
 %%====================================================================
@@ -112,10 +129,6 @@ connections(Listeners) ->
 
 start_closing(Listener) ->
     persistent_term:put(closing_key(Listener), true).
-
-stop_closing(Listener) ->
-    _ = persistent_term:erase(closing_key(Listener)),
-    ok.
 
 closing_key(Listener) ->
     {?MODULE, closing, Listener}.

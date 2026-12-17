@@ -387,6 +387,7 @@ cowboy_options(Configuration, DispatchKey, Dispatch) ->
 
 %% Returns {ok, IsTls} so the caller can record how the listener was bound.
 bind(Ref, Host, Port, Configuration, CowboyOptions) ->
+    ok = nova_drain:stop_closing(Ref),
     case maps:get(use_ssl, Configuration, false) of
         false ->
             case cowboy:start_clear(Ref, [{port, Port}, {ip, Host}], CowboyOptions) of
