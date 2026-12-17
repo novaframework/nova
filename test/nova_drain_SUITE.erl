@@ -21,6 +21,7 @@
          forgets_drained_listeners/1,
          drain_outlives_its_caller/1,
          new_listener_does_not_close/1,
+         second_drain_waits_for_the_first/1,
          window_ends_after_its_time/1,
          serves_during_delay/1,
          drains_once/1
@@ -46,6 +47,7 @@ all() ->
      forgets_drained_listeners,
      drain_outlives_its_caller,
      new_listener_does_not_close,
+     second_drain_waits_for_the_first,
      window_ends_after_its_time,
      serves_during_delay,
      drains_once
@@ -313,6 +315,23 @@ new_listener_does_not_close(Config) ->
         _ = persistent_term:erase({nova_drain, closing, Ref}),
         nova_sup:remove_application(nova_test_sub_app)
     end.
+
+second_drain_waits_for_the_first(Config) ->
+    Conn = gun_open(Config, http),
+    StreamRef = gun:get(Conn, "/slow"),
+    Handler = await_in_flight(),
+    First = start_drain(#{window => 5000}),
+    await_closing(Config),
+    %% Run on its own, this one would kill the request at once.
+    Second = start_drain(#{window => 0, timeout => 0}),
+    timer:sleep(500),
+    %% It is waiting for the first drain, not running one of its own.
+    ?assertEqual({current_function, {nova_drain, await, 1}},
+                 process_info(Second, current_function)),
+    Handler ! reply,
+    ?assertMatch({response, nofin, 200, _}, gun:await(Conn, StreamRef)),
+    _ = await_drain(First),
+    _ = await_drain(Second).
 
 window_ends_after_its_time(Config) ->
     %% A connection that sends nothing more stays open for the whole window

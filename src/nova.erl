@@ -37,10 +37,9 @@ prep_stop(State) ->
     State.
 ```
 
-Nova's own drain then finds nothing left to do. Call it only once, from
-`prep_stop/1`: two drains at the same time get in each other's way. Takes up
-to `shutdown_delay` + `shutdown_close_window` + `shutdown_drain_timeout`
-milliseconds.
+Nova's own drain then finds nothing left to do. A call while a drain runs
+waits for it to finish. Takes up to `shutdown_delay` + `shutdown_close_window`
++ `shutdown_drain_timeout` milliseconds.
 
 The listeners stay stopped until Nova itself restarts. If your application
 can be stopped and started again while Nova keeps running, see the guide for

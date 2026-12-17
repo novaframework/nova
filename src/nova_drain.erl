@@ -25,15 +25,16 @@
 %% Runs in a process of its own, so the drain finishes even if the caller is
 %% killed, as a request handler calling it is when the drain closes its
 %% connection. Otherwise the listeners would stay suspended.
+%%
+%% That process registers as nova_drain. A call while a drain runs waits for
+%% it instead of starting a second one, which would stop the listeners and
+%% clear the closing flag while the first is still in its window.
 -spec drain() -> ok.
 drain() ->
     Opts = #{delay => application:get_env(nova, shutdown_delay, 0),
              window => application:get_env(nova, shutdown_close_window, 6000),
              timeout => drain_timeout()},
-    {Pid, Monitor} = spawn_monitor(fun() -> drain(nova_sup:listeners(), Opts) end),
-    receive
-        {'DOWN', Monitor, process, Pid, _Reason} -> ok
-    end.
+    await(spawn_monitor(fun() -> run(Opts) end)).
 
 %%--------------------------------------------------------------------
 %% The `shutdown_drain_timeout` of the `nova` application, in milliseconds.
@@ -114,6 +115,26 @@ stop_closing(Listener) ->
 %%====================================================================
 %% Internal functions
 %%====================================================================
+
+run(Opts) ->
+    try register(?MODULE, self()) of
+        true -> drain(nova_sup:listeners(), Opts)
+    catch
+        error:badarg ->
+            case whereis(?MODULE) of
+                undefined -> ok;
+                Pid -> await({Pid, monitor(process, Pid)})
+            end
+    end.
+
+await({Pid, Monitor}) ->
+    receive
+        {'DOWN', Monitor, process, Pid, normal} ->
+            ok;
+        {'DOWN', Monitor, process, Pid, Reason} ->
+            ?LOG_WARNING(#{msg => <<"Drain did not finish">>, reason => Reason}),
+            ok
+    end.
 
 %% A listener can already be gone, if the application was removed at runtime
 %% or drained before.

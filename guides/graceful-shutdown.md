@@ -31,7 +31,7 @@ stop(_State) ->
     ok.
 ```
 
-Nova's own drain then finds no listeners left and returns at once, without waiting `shutdown_delay` again. Call it only once: two drains at the same time get in each other's way.
+Nova's own drain then finds no listeners left and returns at once, without waiting `shutdown_delay` again. A call while a drain runs waits for it to finish.
 
 The listeners stay stopped until Nova itself restarts. If your application can be stopped and started again while Nova keeps running, as some test suites do, drain only when the node is shutting down:
 
