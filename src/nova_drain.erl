@@ -157,8 +157,10 @@ suspend(Listener) ->
 connections(Listeners) ->
     lists:append([procs(Listener) || Listener <- Listeners]).
 
+%% ranch:procs/2 is specified to return undefined and restarting too.
 procs(Listener) ->
-    try ranch:procs(Listener, connections)
+    try ranch:procs(Listener, connections) of
+        Procs -> [Pid || Pid <- Procs, is_pid(Pid)]
     catch
         _Class:_Reason -> []
     end.
