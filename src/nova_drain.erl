@@ -146,6 +146,9 @@ await({Pid, Monitor}) ->
     receive
         {'DOWN', Monitor, process, Pid, normal} ->
             ok;
+        %% The drain we waited for ended before we monitored it.
+        {'DOWN', Monitor, process, Pid, noproc} ->
+            ok;
         {'DOWN', Monitor, process, Pid, Reason} ->
             ?LOG_WARNING(#{msg => <<"Drain did not finish">>, reason => Reason}),
             ok
