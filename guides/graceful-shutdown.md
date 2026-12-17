@@ -12,7 +12,7 @@ This ensures that active requests are served before the node exits.
 
 ## Drain from your application's `prep_stop/1`
 
-OTP stops applications in the reverse order it started them, so your application and the applications started after Nova, such as a database pool, stop before Nova and its listeners do. A request that reaches a stopped process or a closed pool in that time fails. To prevent that, call `nova:drain/0` from your application's `prep_stop/1`, so the listeners are drained before your application stops:
+OTP stops applications in the reverse order it started them, so your application and the applications started after Nova, such as a database pool, stop before Nova and its listeners do. A request that reaches a stopped process or a closed pool in that time fails. To prevent that, call `nova:drain/0` from the `prep_stop/1` of your bootstrap application (the `bootstrap_application` in Nova's configuration), so the listeners are drained before it stops. The drain covers every listener Nova has started, including those that `nova_sup:add_application/2` started for other Nova applications (see [Running several Nova applications](multi-app.md)):
 
 ```erlang
 -module(my_app_app).

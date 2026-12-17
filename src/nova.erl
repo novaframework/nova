@@ -21,15 +21,17 @@
 
 %%--------------------------------------------------------------------
 -doc """
-Runs the same drain Nova runs when it stops: see the
-[graceful shutdown](graceful-shutdown.md) guide.
+Drains every listener Nova has started, including those that
+`nova_sup:add_application/2` started for other Nova applications, as Nova does
+when it stops: see the [graceful shutdown](graceful-shutdown.md) guide.
 
 OTP stops applications in the reverse order it started them, so your
 application and the applications started after Nova, such as a database
 pool, stop before Nova and its listeners do. A request that reaches a stopped
 process or a closed pool in that time fails. To prevent that, call
-`nova:drain/0` from your application's `prep_stop/1`, so the listeners are
-drained before your application stops:
+`nova:drain/0` from the `prep_stop/1` of your bootstrap application (the
+`bootstrap_application` in Nova's configuration), so the listeners are
+drained before it stops:
 
 ```erlang
 prep_stop(State) ->
