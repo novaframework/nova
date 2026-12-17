@@ -237,7 +237,8 @@ drains_every_listener(Config) ->
     end.
 
 listener_options_set_goaway_complete_timeout(Config) ->
-    ?assertMatch(#{goaway_complete_timeout := infinity},
+    %% The suite starts Nova without shutdown_drain_timeout, so its default.
+    ?assertMatch(#{goaway_complete_timeout := 15000},
                  ranch:get_protocol_options(?config(listener, Config))),
     Port = free_port(),
     {ok, nova_test_sub_app, _Host, Port} =

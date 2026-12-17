@@ -7,6 +7,7 @@
 
 -export([
          drain/0,
+         drain_timeout/0,
          closing/1
         ]).
 
@@ -24,7 +25,14 @@ drain() ->
     drain(nova_sup:listeners(),
           #{delay => application:get_env(nova, shutdown_delay, 0),
             window => application:get_env(nova, shutdown_close_window, 6000),
-            timeout => application:get_env(nova, shutdown_drain_timeout, 15000)}).
+            timeout => drain_timeout()}).
+
+%%--------------------------------------------------------------------
+%% The `shutdown_drain_timeout` of the `nova` application, in milliseconds.
+%% nova_sup also uses it for Cowboy's goaway_complete_timeout.
+-spec drain_timeout() -> non_neg_integer().
+drain_timeout() ->
+    application:get_env(nova, shutdown_drain_timeout, 15000).
 
 %%--------------------------------------------------------------------
 %% Drains the listeners among `Listeners` that still exist.
@@ -36,7 +44,7 @@ drain() ->
 %%    response, so keep-alive connections close after their next response
 %%    instead of between two requests.
 %% 4. Asks every connection left to close, all at once. HTTP/2 sends GOAWAY and
-%%    lets its open streams finish, with no time limit of its own (see
+%%    lets its open streams finish, for longer than `timeout` by default (see
 %%    goaway_complete_timeout in nova_sup). HTTP/1.1 finishes its current
 %%    request, or closes at once if idle.
 %% 5. Kills the connections still open `timeout` ms after step 4 started, so

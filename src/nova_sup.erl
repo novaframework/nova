@@ -343,13 +343,15 @@ cowboy_options(Configuration, DispatchKey, Dispatch) ->
                cowboy_stream_h],
     StreamHandlers = maps:get(stream_handlers, Configuration, StreamH),
     MiddlewareHandlers = maps:get(middleware_handlers, Configuration, Middlewares),
-    %% On shutdown, Cowboy sends HTTP/2 clients a GOAWAY and, by default, resets
-    %% streams that haven't finished 4 s later (1 s goaway_initial_timeout plus
-    %% 3 s goaway_complete_timeout). With infinity as Nova's default, HTTP/2
-    %% requests get as long to finish as HTTP/1.1 requests do: the
-    %% shutdown_drain_timeout of nova_drain, or Ranch's shutdown when something
-    %% else stops the listener. The listener's own options can still set it.
-    Options = maps:merge(#{goaway_complete_timeout => infinity},
+    %% On shutdown, Cowboy sends HTTP/2 clients a GOAWAY and resets streams that
+    %% haven't finished goaway_initial_timeout (1 s) plus goaway_complete_timeout
+    %% later. Cowboy's default of 3 s for the latter would cut HTTP/2 requests
+    %% off long before nova_drain does, so Nova's default is
+    %% shutdown_drain_timeout instead, read when the listener starts. nova_drain,
+    %% or Ranch when something else stops the listener, kills the connection
+    %% before that. Cowboy's own limit is for a connection asked to close that
+    %% nobody kills. The listener's own options can still set it.
+    Options = maps:merge(#{goaway_complete_timeout => nova_drain:drain_timeout()},
                          maps:get(options, Configuration, #{compress => true})),
 
     %% nova_router reads its routing table out of the Env, so a listener always
