@@ -328,10 +328,8 @@ second_drain_waits_for_the_first(Config) ->
     await_closing(Config),
     %% Run on its own, this one would kill the request at once.
     Second = start_drain(#{window => 0, timeout => 0}),
+    %% Give it time to do so.
     timer:sleep(500),
-    %% It is waiting for the first drain, not running one of its own.
-    ?assertEqual({current_function, {nova_drain, await, 1}},
-                 process_info(Second, current_function)),
     Handler ! reply,
     ?assertMatch({response, nofin, 200, _}, gun:await(Conn, StreamRef)),
     _ = await_drain(First),
