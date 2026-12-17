@@ -23,6 +23,7 @@
          new_listener_does_not_close/1,
          second_drain_waits_for_the_first/1,
          listener_removed_while_draining/1,
+         refuses_to_start_with_bad_settings/1,
          window_ends_after_its_time/1,
          serves_during_delay/1,
          drains_once/1
@@ -50,6 +51,7 @@ all() ->
      new_listener_does_not_close,
      second_drain_waits_for_the_first,
      listener_removed_while_draining,
+     refuses_to_start_with_bad_settings,
      window_ends_after_its_time,
      serves_during_delay,
      drains_once
@@ -351,6 +353,26 @@ listener_removed_while_draining(Config) ->
     %% The drain carries on with the listener that is left.
     _ = await_drain(Drain),
     ?assertEqual([], nova_sup:listeners()).
+
+refuses_to_start_with_bad_settings(_Config) ->
+    ok = application:stop(nova_test_app),
+    ok = application:stop(nova),
+    Bad = [{shutdown_close_window, "6000"},
+           {shutdown_delay, -1},
+           {shutdown_drain_timeout, infinity}],
+    [begin
+         application:set_env(nova, Key, Value),
+         try
+             ?assertMatch({error, {nova, {{invalid_shutdown_setting, Key, Value}, _}}},
+                          application:ensure_all_started(nova))
+         after
+             %% Had Nova started, its drain at stop would crash on the bad
+             %% setting and leave the listener running into the next suites.
+             application:stop(nova),
+             cowboy:stop_listener(nova_listener),
+             application:unset_env(nova, Key)
+         end
+     end || {Key, Value} <- Bad].
 
 window_ends_after_its_time(Config) ->
     %% A connection that sends nothing more stays open for the whole window

@@ -12,7 +12,10 @@
 %%====================================================================
 
 start(_StartType, _StartArgs) ->
-    nova_sup:start_link().
+    case nova_drain:check_config() of
+        ok -> nova_sup:start_link();
+        {error, Reason} -> {error, Reason}
+    end.
 
 %% Drains the listeners that are still running. An application that calls
 %% nova:drain/0 from its own prep_stop/1 has drained them already.

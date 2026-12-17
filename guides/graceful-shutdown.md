@@ -54,6 +54,8 @@ The following parameters can be set under the `nova` key in your `sys.config`:
 | `shutdown_close_window` | How long, in milliseconds, responses carry `connection: close`, so HTTP/1.1 keep-alive connections close after their next response. Keep it a bit longer than Cowboy's `request_timeout`. Ends early once no connections are left. | `6000` |
 | `shutdown_drain_timeout` | How long, in milliseconds, connections get to finish their requests and close after the close window. Connections still open after it are killed, so size it for your longest requests. | `15000` |
 
+Each value must be a non-negative integer. Nova refuses to start otherwise.
+
 Example configuration:
 
 ```erlang

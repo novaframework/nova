@@ -8,6 +8,7 @@
 -export([
          drain/0,
          drain_timeout/0,
+         check_config/0,
          closing/1,
          stop_closing/1
         ]).
@@ -42,6 +43,20 @@ drain() ->
 -spec drain_timeout() -> non_neg_integer().
 drain_timeout() ->
     application:get_env(nova, shutdown_drain_timeout, 15000).
+
+%%--------------------------------------------------------------------
+%% Checks the shutdown_* settings that are set, for nova_app to call when Nova
+%% starts. A bad value would otherwise only show at shutdown, by crashing the
+%% drain and leaving the listeners undrained.
+-spec check_config() -> ok | {error, {invalid_shutdown_setting, atom(), term()}}.
+check_config() ->
+    Keys = [shutdown_delay, shutdown_close_window, shutdown_drain_timeout],
+    case [{Key, Value} || Key <- Keys,
+                          {ok, Value} <- [application:get_env(nova, Key)],
+                          not (is_integer(Value) andalso Value >= 0)] of
+        [] -> ok;
+        [{Key, Value} | _] -> {error, {invalid_shutdown_setting, Key, Value}}
+    end.
 
 %%--------------------------------------------------------------------
 %% Drains the listeners among `Listeners` that still exist.
