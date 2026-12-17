@@ -17,7 +17,8 @@ Each listener owns its own routing table, so an application started on a second 
          add_application/2,
          remove_application/1,
          get_started_applications/0,
-         listeners/0
+         listeners/0,
+         stop_listener/1
         ]).
 
 %% Supervisor callbacks
@@ -102,6 +103,22 @@ get_started_applications() ->
 -spec listeners() -> [ranch:ref()].
 listeners() ->
     [Ref || #nova_listener{ref = Ref} <- all_listeners()].
+
+%%--------------------------------------------------------------------
+-doc false.
+%% Stops a listener and removes its row and its routing table, as
+%% remove_application/1 does, so add_application/2 starts a new listener on
+%% its port, with fresh routes. For nova_drain.
+-spec stop_listener(ranch:ref()) -> ok.
+stop_listener(Ref) ->
+    _ = cowboy:stop_listener(Ref),
+    _ = [begin
+             true = ets:delete(?NOVA_LISTENERS_TABLE, Bind),
+             ok = nova_router:delete_dispatch(DispatchKey)
+         end
+         || #nova_listener{ref = R, bind = Bind, dispatch_key = DispatchKey} <- all_listeners(),
+            R =:= Ref],
+    ok.
 
 %%%===================================================================
 %%% Supervisor callbacks

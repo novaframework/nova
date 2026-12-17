@@ -18,6 +18,7 @@
          closes_across_supervisors_at_once/1,
          drains_every_listener/1,
          listener_options_set_goaway_complete_timeout/1,
+         forgets_drained_listeners/1,
          window_ends_after_its_time/1,
          serves_during_delay/1,
          drains_once/1
@@ -40,6 +41,7 @@ all() ->
      closes_across_supervisors_at_once,
      drains_every_listener,
      listener_options_set_goaway_complete_timeout,
+     forgets_drained_listeners,
      window_ends_after_its_time,
      serves_during_delay,
      drains_once
@@ -247,6 +249,30 @@ listener_options_set_goaway_complete_timeout(Config) ->
     try
         [Sub] = nova_sup:listeners() -- [?config(listener, Config)],
         ?assertMatch(#{goaway_complete_timeout := 1000}, ranch:get_protocol_options(Sub))
+    after
+        nova_sup:remove_application(nova_test_sub_app)
+    end.
+
+forgets_drained_listeners(Config) ->
+    SubPort = free_port(),
+    {ok, nova_test_sub_app, _, SubPort} =
+        nova_sup:add_application(nova_test_sub_app, #{port => SubPort}),
+    Drain = start_drain(#{window => 0}),
+    _ = await_drain(Drain),
+    ?assertEqual([], nova_sup:listeners()),
+    %% Its routing table is gone too, so adding the application again
+    %% compiles its routes afresh instead of merging into the old ones.
+    ?assertEqual(undefined,
+                 persistent_term:get({nova_dispatch, nova_test_sub_app, SubPort}, undefined)),
+    %% The drained port takes a new listener instead of the stopped one.
+    Port = ?config(port, Config),
+    {ok, nova_test_sub_app, _Host, Port} =
+        nova_sup:add_application(nova_test_sub_app, #{port => Port}),
+    try
+        [Sub] = nova_sup:listeners(),
+        ?assertMatch(running, ranch:get_status(Sub)),
+        Conn = gun_open([{listener, Sub} | Config], http),
+        ?assertMatch({200, _}, get(Conn, "/hello"))
     after
         nova_sup:remove_application(nova_test_sub_app)
     end.

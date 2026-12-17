@@ -81,7 +81,7 @@ drain(Listeners0, #{delay := Delay, window := Window, timeout := Timeout}) ->
                 end,
                 ?LOG_NOTICE(#{msg => <<"Stopping listeners">>,
                               drain_ms => erlang:monotonic_time(millisecond) - Start}),
-                [cowboy:stop_listener(Listener) || Listener <- Listeners]
+                [nova_sup:stop_listener(Listener) || Listener <- Listeners]
             after
                 [stop_closing(Listener) || Listener <- Listeners]
             end,
