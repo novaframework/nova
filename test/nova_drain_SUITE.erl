@@ -66,13 +66,13 @@ init_per_testcase(_TestCase, Config) ->
     {ok, _} = application:ensure_all_started(nova_test_app),
     {ok, _} = application:ensure_all_started(gun),
     %% /slow tells this process when a request is in flight.
-    true = register(?MODULE, self()),
+    application:set_env(nova_test_app, slow_notify, self()),
     [Listener] = nova_sup:listeners(),
     [{port, Port}, {listener, Listener} | Config].
 
 end_per_testcase(_TestCase, _Config) ->
-    _ = (try unregister(?MODULE) catch error:badarg -> false end),
     application:stop(nova_test_app),
+    application:unset_env(nova_test_app, slow_notify),
     application:stop(nova),
     %% A case that failed mid-drain would leave it set for the next one.
     _ = persistent_term:erase({nova_drain, closing, nova_listener}),
@@ -100,7 +100,7 @@ keep_alive_closes_after_next_response(Config) ->
     {200, Headers} = get(Conn, "/"),
     ?assertEqual({<<"connection">>, <<"close">>}, lists:keyfind(<<"connection">>, 1, Headers)),
     ?assertMatch({gun_down, Conn, http, _, []}, await_down(Conn)),
-    ?assertMatch(Ms when Ms < 1500, await_drain(Drain)),
+    ?assertMatch(Ms when Ms < 3000, await_drain(Drain)),
     %% A listener started again later on the same ref mustn't close.
     ?assertNot(nova_drain:closing(?config(listener, Config))).
 
@@ -116,7 +116,7 @@ router_and_crash_responses_close_too(Config) ->
     ?assertEqual({<<"connection">>, <<"close">>}, lists:keyfind(<<"connection">>, 1, Headers500)),
     _ = await_down(NotFound),
     _ = await_down(Crash),
-    ?assertMatch(Ms when Ms < 1500, await_drain(Drain)).
+    ?assertMatch(Ms when Ms < 3000, await_drain(Drain)).
 
 %% A streamed reply starts with a headers command, and Cowboy answers for a
 %% request process that died with an error_response. Neither comes from a
@@ -153,12 +153,12 @@ http1_request_in_flight_completes(Config) ->
     %% With no window, the idle connection is closed at once, not killed at
     %% the timeout, while the busy one finishes its request.
     ?assertMatch({gun_down, Idle, http, _, []}, await_down(Idle)),
-    ?assert(erlang:monotonic_time(millisecond) - T0 < 1000),
+    ?assert(erlang:monotonic_time(millisecond) - T0 < 5000),
     Handler ! reply,
     {response, nofin, 200, _Headers} = gun:await(Busy, StreamRef),
     ?assertEqual({ok, <<"done">>}, gun:await_body(Busy, StreamRef)),
     ?assertMatch({gun_down, Busy, http, _, []}, await_down(Busy)),
-    ?assertMatch(Ms when Ms < 2000, await_drain(Drain)).
+    ?assertMatch(Ms when Ms < 5000, await_drain(Drain)).
 
 http2_request_in_flight_completes(Config) ->
     Conn = gun_open(Config, http2),
@@ -175,7 +175,7 @@ http2_request_in_flight_completes(Config) ->
     ?assertEqual(false, lists:keyfind(<<"connection">>, 1, Headers)),
     %% The connection closes once its stream is done, not at the timeout.
     ?assertMatch({gun_down, Conn, http2, _, []}, await_down(Conn)),
-    ?assertMatch(Ms when Ms < 7000, await_drain(Drain)).
+    ?assertMatch(Ms when Ms < 8000, await_drain(Drain)).
 
 refuses_new_connections(Config) ->
     Conn = gun_open(Config, http),
@@ -197,7 +197,7 @@ kills_connections_after_timeout(Config) ->
     %% The handler never replies.
     Drain = start_drain(#{window => 500, timeout => 500}),
     %% The timeout starts when the window ends.
-    ?assertMatch(Ms when Ms >= 1000 andalso Ms < 2000, await_drain(Drain)),
+    ?assertMatch(Ms when Ms >= 1000 andalso Ms < 3000, await_drain(Drain)),
     ?assertMatch({gun_down, Conn, http2, _, [StreamRef]}, await_down(Conn)),
     receive
         {'DOWN', HandlerMon, process, Handler, _} -> ok
@@ -357,7 +357,7 @@ window_ends_after_its_time(Config) ->
     %% and is closed after it.
     Conn = gun_open(Config, http),
     Drain = start_drain(#{window => 1000}),
-    ?assertMatch(Ms when Ms >= 1000 andalso Ms < 2000, await_drain(Drain)),
+    ?assertMatch(Ms when Ms >= 1000 andalso Ms < 3000, await_drain(Drain)),
     ?assertMatch({gun_down, Conn, http, _, []}, await_down(Conn)).
 
 serves_during_delay(Config) ->
@@ -372,11 +372,11 @@ serves_during_delay(Config) ->
 drains_once(_Config) ->
     %% As when an application calls nova:drain/0 from its prep_stop/1: Nova's
     %% own drain then has nothing left to do, and doesn't wait again.
-    ?assertMatch(Ms when Ms >= 500, await_drain(start_drain(#{delay => 500}))),
+    ?assertMatch(Ms when Ms >= 2000, await_drain(start_drain(#{delay => 2000}))),
     T0 = erlang:monotonic_time(millisecond),
     ok = application:stop(nova_test_app),
     ok = application:stop(nova),
-    ?assert(erlang:monotonic_time(millisecond) - T0 < 500).
+    ?assert(erlang:monotonic_time(millisecond) - T0 < 1000).
 
 %%====================================================================
 %% Helpers

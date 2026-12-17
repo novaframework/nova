@@ -56,10 +56,11 @@ host(_Req) ->
 not_found(_Req) ->
     {status, 404, #{<<"content-type">> => <<"text/plain">>}, <<"custom not found">>}.
 
-%% Holds the request in flight until the test that is registered as
-%% nova_drain_SUITE lets it reply.
+%% Holds the request in flight until the test lets it reply. The test sets
+%% itself as slow_notify in this application's environment.
 slow(_Req) ->
-    nova_drain_SUITE ! {in_flight, self()},
+    {ok, Test} = application:get_env(nova_test_app, slow_notify),
+    Test ! {in_flight, self()},
     receive
         reply -> ok
     end,
