@@ -116,7 +116,7 @@ safe_method_with_existing_session_token_test() ->
     setup_meck([nova_session]),
     try
         Token = <<"existing-token">>,
-        meck:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {ok, Token} end),
+        stunt:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {ok, Token} end),
         Req = #{method => <<"GET">>, path => <<"/">>},
         {ok, Req1, _State} = nova_csrf_plugin:pre_request(Req, #{}, #{}, #{}),
         ?assertEqual(Token, maps:get(csrf_token, Req1))
@@ -127,8 +127,8 @@ safe_method_with_existing_session_token_test() ->
 safe_method_generates_token_when_missing_test() ->
     setup_meck([nova_session]),
     try
-        meck:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {error, not_found} end),
-        meck:expect(nova_session, set, fun(_Req, <<"_csrf_token">>, _Token) -> ok end),
+        stunt:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {error, not_found} end),
+        stunt:expect(nova_session, set, fun(_Req, <<"_csrf_token">>, _Token) -> ok end),
         Req = #{method => <<"GET">>, path => <<"/">>},
         {ok, Req1, _State} = nova_csrf_plugin:pre_request(Req, #{}, #{}, #{}),
         ?assert(maps:is_key(csrf_token, Req1)),
@@ -140,8 +140,8 @@ safe_method_generates_token_when_missing_test() ->
 safe_method_no_session_proceeds_without_token_test() ->
     setup_meck([nova_session]),
     try
-        meck:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {error, not_found} end),
-        meck:expect(nova_session, set, fun(_Req, <<"_csrf_token">>, _Token) -> {error, session_id_not_set} end),
+        stunt:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {error, not_found} end),
+        stunt:expect(nova_session, set, fun(_Req, <<"_csrf_token">>, _Token) -> {error, session_id_not_set} end),
         Req = #{method => <<"GET">>, path => <<"/">>},
         {ok, Req1, _State} = nova_csrf_plugin:pre_request(Req, #{}, #{}, #{}),
         ?assertNot(maps:is_key(csrf_token, Req1))
@@ -153,8 +153,8 @@ unsafe_method_valid_token_from_header_test() ->
     setup_meck([nova_session, cowboy_req]),
     try
         Token = <<"valid-token">>,
-        meck:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {ok, Token} end),
-        meck:expect(cowboy_req, header, fun(<<"x-csrf-token">>, _Req) -> Token end),
+        stunt:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {ok, Token} end),
+        stunt:expect(cowboy_req, header, fun(<<"x-csrf-token">>, _Req) -> Token end),
         Req = #{method => <<"POST">>, path => <<"/submit">>,
                 headers => #{<<"x-csrf-token">> => Token}},
         {ok, Req1, _State} = nova_csrf_plugin:pre_request(Req, #{}, #{}, #{}),
@@ -167,8 +167,8 @@ unsafe_method_valid_token_from_params_test() ->
     setup_meck([nova_session, cowboy_req]),
     try
         Token = <<"valid-token">>,
-        meck:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {ok, Token} end),
-        meck:expect(cowboy_req, header, fun(<<"x-csrf-token">>, _Req) -> undefined end),
+        stunt:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {ok, Token} end),
+        stunt:expect(cowboy_req, header, fun(<<"x-csrf-token">>, _Req) -> undefined end),
         Req = #{method => <<"POST">>, path => <<"/submit">>,
                 params => #{<<"_csrf_token">> => Token}},
         {ok, Req1, _State} = nova_csrf_plugin:pre_request(Req, #{}, #{}, #{}),
@@ -180,8 +180,8 @@ unsafe_method_valid_token_from_params_test() ->
 unsafe_method_invalid_token_test() ->
     setup_meck([nova_session, cowboy_req]),
     try
-        meck:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {ok, <<"real-token0">>} end),
-        meck:expect(cowboy_req, header, fun(<<"x-csrf-token">>, _Req) -> <<"wrong-token">> end),
+        stunt:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {ok, <<"real-token0">>} end),
+        stunt:expect(cowboy_req, header, fun(<<"x-csrf-token">>, _Req) -> <<"wrong-token">> end),
         Req = #{method => <<"POST">>, path => <<"/submit">>,
                 headers => #{<<"x-csrf-token">> => <<"wrong-token">>}},
         {stop, {reply, 403, _, _}, _Req1, _State} = nova_csrf_plugin:pre_request(Req, #{}, #{}, #{})
@@ -192,7 +192,7 @@ unsafe_method_invalid_token_test() ->
 unsafe_method_no_session_test() ->
     setup_meck([nova_session]),
     try
-        meck:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {error, not_found} end),
+        stunt:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {error, not_found} end),
         Req = #{method => <<"POST">>, path => <<"/submit">>},
         {stop, {reply, 403, _, _}, _Req1, _State} = nova_csrf_plugin:pre_request(Req, #{}, #{}, #{})
     after
@@ -202,8 +202,8 @@ unsafe_method_no_session_test() ->
 unsafe_method_missing_submitted_token_test() ->
     setup_meck([nova_session, cowboy_req]),
     try
-        meck:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {ok, <<"real-token">>} end),
-        meck:expect(cowboy_req, header, fun(<<"x-csrf-token">>, _Req) -> undefined end),
+        stunt:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {ok, <<"real-token">>} end),
+        stunt:expect(cowboy_req, header, fun(<<"x-csrf-token">>, _Req) -> undefined end),
         Req = #{method => <<"DELETE">>, path => <<"/resource/1">>},
         {stop, {reply, 403, _, _}, _Req1, _State} = nova_csrf_plugin:pre_request(Req, #{}, #{}, #{})
     after
@@ -213,7 +213,7 @@ unsafe_method_missing_submitted_token_test() ->
 excluded_path_skips_validation_test() ->
     setup_meck([nova_session]),
     try
-        meck:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {ok, <<"token">>} end),
+        stunt:expect(nova_session, get, fun(_Req, <<"_csrf_token">>) -> {ok, <<"token">>} end),
         Req = #{method => <<"POST">>, path => <<"/api/webhooks/stripe">>},
         Options = #{excluded_paths => [<<"/api/webhooks">>]},
         {ok, Req1, _State} = nova_csrf_plugin:pre_request(Req, #{}, Options, #{}),
@@ -226,8 +226,8 @@ custom_field_name_test() ->
     setup_meck([nova_session, cowboy_req]),
     try
         Token = <<"custom-token">>,
-        meck:expect(nova_session, get, fun(_Req, <<"csrf">>) -> {ok, Token} end),
-        meck:expect(cowboy_req, header, fun(<<"x-my-csrf">>, _Req) -> undefined end),
+        stunt:expect(nova_session, get, fun(_Req, <<"csrf">>) -> {ok, Token} end),
+        stunt:expect(cowboy_req, header, fun(<<"x-my-csrf">>, _Req) -> undefined end),
         Req = #{method => <<"POST">>, path => <<"/submit">>,
                 params => #{<<"my_csrf">> => Token}},
         Options = #{field_name => <<"my_csrf">>,
@@ -244,7 +244,7 @@ custom_field_name_test() ->
 %%====================================================================
 
 setup_meck(Modules) ->
-    [meck:new(M, [passthrough]) || M <- Modules].
+    [stunt:new(M, [passthrough]) || M <- Modules].
 
 cleanup_meck(Modules) ->
-    [meck:unload(M) || M <- Modules].
+    [stunt:unload(M) || M <- Modules].

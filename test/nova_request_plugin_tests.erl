@@ -134,12 +134,12 @@ multipart_req(ContentType) ->
 multipart_body_not_drained_test_() ->
     {setup,
      fun() ->
-         meck:new(cowboy_req, [passthrough]),
-         meck:expect(cowboy_req, has_body, fun(_Req) -> true end),
-         meck:expect(cowboy_req, read_body,
+         stunt:new(cowboy_req, [passthrough]),
+         stunt:expect(cowboy_req, has_body, fun(_Req) -> true end),
+         stunt:expect(cowboy_req, read_body,
                      fun(_Req) -> erlang:error(body_should_not_be_read) end)
      end,
-     fun(_) -> meck:unload(cowboy_req) end,
+     fun(_) -> stunt:unload(cowboy_req) end,
      [fun() ->
           Req0 = multipart_req(<<"multipart/form-data; boundary=----abc">>),
           {ok, Req, state} = nova_request_plugin:pre_request(
