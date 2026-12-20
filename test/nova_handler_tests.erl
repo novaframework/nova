@@ -15,21 +15,21 @@ setup() ->
     %% Start nova_handlers gen_server (registers ETS table + default handlers)
     {ok, Pid} = nova_handlers:start_link(),
     %% Need meck for cowboy_req:reply
-    meck:new(cowboy_req, [passthrough, no_link]),
-    meck:expect(cowboy_req, reply, fun(Status, Req) ->
+    stunt:new(cowboy_req, [passthrough, no_link]),
+    stunt:expect(cowboy_req, reply, fun(Status, Req) ->
         Req#{resp_status_code => Status}
     end),
-    meck:expect(cowboy_req, reply, fun(Status, Headers, Body, Req) ->
+    stunt:expect(cowboy_req, reply, fun(Status, Headers, Body, Req) ->
         Req#{resp_status_code => Status, resp_headers => Headers, resp_body => Body}
     end),
-    meck:expect(cowboy_req, set_resp_header, fun(Name, Value, Req) ->
+    stunt:expect(cowboy_req, set_resp_header, fun(Name, Value, Req) ->
         Headers = maps:get(resp_headers, Req, #{}),
         Req#{resp_headers => Headers#{Name => Value}}
     end),
     {Prev, Pid}.
 
 cleanup({Prev, Pid}) ->
-    meck:unload(cowboy_req),
+    stunt:unload(cowboy_req),
     gen_server:stop(Pid),
     persistent_term:erase(nova_dispatch),
     persistent_term:erase(nova_use_stacktrace),
@@ -108,75 +108,75 @@ execute_controller_crash_with_stacktrace_test_() ->
 
 execute_cowboy_handler_ok_test_() ->
     {setup, ?SETUP, ?CLEANUP, fun() ->
-        meck:new(test_cowboy_handler, [non_strict, no_link]),
-        meck:expect(test_cowboy_handler, init, fun(Req, _Args) -> {ok, Req, #{}} end),
+        stunt:new(test_cowboy_handler, [non_strict, no_link]),
+        stunt:expect(test_cowboy_handler, init, fun(Req, _Args) -> {ok, Req, #{}} end),
         Req = nova_test_helper:mock_req(<<"GET">>, <<"/ws">>),
         Env = #{cowboy_handler => test_cowboy_handler, arguments => #{}, app => test_app},
         {ok, Req1, Env1} = nova_handler:execute(Req, Env),
         ?assertMatch(Req1 when is_map(Req1), Req1),
         ?assert(maps:is_key(result, Env1)),
-        meck:unload(test_cowboy_handler)
+        stunt:unload(test_cowboy_handler)
     end}.
 
 execute_cowboy_handler_crash_test_() ->
     {setup, ?SETUP, ?CLEANUP, fun() ->
-        meck:new(test_cowboy_handler2, [non_strict, no_link]),
-        meck:expect(test_cowboy_handler2, init, fun(_Req, _Args) -> error(crash) end),
+        stunt:new(test_cowboy_handler2, [non_strict, no_link]),
+        stunt:expect(test_cowboy_handler2, init, fun(_Req, _Args) -> error(crash) end),
         Req = nova_test_helper:mock_req(<<"GET">>, <<"/ws">>),
         Env = #{cowboy_handler => test_cowboy_handler2, arguments => #{}, app => test_app},
         {ok, Req1, _Env1} = nova_handler:execute(Req, Env),
         ?assertEqual(404, maps:get(resp_status_code, Req1)),
-        meck:unload(test_cowboy_handler2)
+        stunt:unload(test_cowboy_handler2)
     end}.
 
 execute_cowboy_handler_crash_with_stacktrace_test_() ->
     {setup, ?SETUP, ?CLEANUP, fun() ->
         persistent_term:put(nova_use_stacktrace, true),
-        meck:new(test_cowboy_handler3, [non_strict, no_link]),
-        meck:expect(test_cowboy_handler3, init, fun(_Req, _Args) -> error(boom) end),
+        stunt:new(test_cowboy_handler3, [non_strict, no_link]),
+        stunt:expect(test_cowboy_handler3, init, fun(_Req, _Args) -> error(boom) end),
         Req = nova_test_helper:mock_req(<<"GET">>, <<"/ws">>),
         Env = #{cowboy_handler => test_cowboy_handler3, arguments => #{}, app => test_app},
         {ok, Req1, _Env1} = nova_handler:execute(Req, Env),
         ?assertEqual(404, maps:get(resp_status_code, Req1)),
         CrashInfo = maps:get(crash_info, Req1),
         ?assert(maps:is_key(stacktrace, CrashInfo)),
-        meck:unload(test_cowboy_handler3)
+        stunt:unload(test_cowboy_handler3)
     end}.
 
 execute_cowboy_handler_upgrade_test_() ->
     {setup, ?SETUP, ?CLEANUP, fun() ->
-        meck:new(test_upgrade_handler, [non_strict, no_link]),
-        meck:expect(test_upgrade_handler, init, fun(Req, _Args) ->
+        stunt:new(test_upgrade_handler, [non_strict, no_link]),
+        stunt:expect(test_upgrade_handler, init, fun(Req, _Args) ->
             {test_upgrade_mod, Req, my_state}
         end),
-        meck:new(test_upgrade_mod, [non_strict, no_link]),
-        meck:expect(test_upgrade_mod, upgrade, fun(Req, Env, _Handler, _State) ->
+        stunt:new(test_upgrade_mod, [non_strict, no_link]),
+        stunt:expect(test_upgrade_mod, upgrade, fun(Req, Env, _Handler, _State) ->
             {ok, Req, Env}
         end),
         Req = nova_test_helper:mock_req(<<"GET">>, <<"/ws">>),
         Env = #{cowboy_handler => test_upgrade_handler, arguments => #{}},
         {ok, _Req1, _Env1} = nova_handler:execute(Req, Env),
-        ?assert(meck:called(test_upgrade_mod, upgrade, '_')),
-        meck:unload(test_upgrade_handler),
-        meck:unload(test_upgrade_mod)
+        ?assert(stunt:called(test_upgrade_mod, upgrade, '_')),
+        stunt:unload(test_upgrade_handler),
+        stunt:unload(test_upgrade_mod)
     end}.
 
 execute_cowboy_handler_upgrade_with_opts_test_() ->
     {setup, ?SETUP, ?CLEANUP, fun() ->
-        meck:new(test_upgrade_handler4, [non_strict, no_link]),
-        meck:expect(test_upgrade_handler4, init, fun(Req, _Args) ->
+        stunt:new(test_upgrade_handler4, [non_strict, no_link]),
+        stunt:expect(test_upgrade_handler4, init, fun(Req, _Args) ->
             {test_upgrade_mod4, Req, my_state, my_opts}
         end),
-        meck:new(test_upgrade_mod4, [non_strict, no_link]),
-        meck:expect(test_upgrade_mod4, upgrade, fun(Req, Env, _Handler, _State, _Opts) ->
+        stunt:new(test_upgrade_mod4, [non_strict, no_link]),
+        stunt:expect(test_upgrade_mod4, upgrade, fun(Req, Env, _Handler, _State, _Opts) ->
             {ok, Req, Env}
         end),
         Req = nova_test_helper:mock_req(<<"GET">>, <<"/ws">>),
         Env = #{cowboy_handler => test_upgrade_handler4, arguments => #{}},
         {ok, _Req1, _Env1} = nova_handler:execute(Req, Env),
-        ?assert(meck:called(test_upgrade_mod4, upgrade, '_')),
-        meck:unload(test_upgrade_handler4),
-        meck:unload(test_upgrade_mod4)
+        ?assert(stunt:called(test_upgrade_mod4, upgrade, '_')),
+        stunt:unload(test_upgrade_handler4),
+        stunt:unload(test_upgrade_mod4)
     end}.
 
 %%====================================================================
@@ -197,12 +197,12 @@ reply_status_test_() ->
     {setup, ?SETUP, ?CLEANUP, fun() ->
         Req = nova_test_helper:mock_req(<<"GET">>, <<"/">>),
         ?assertMatch(#{resp_status_code := 418}, nova_handler:reply(Req#{resp_status_code => 418})),
-        ?assert(meck:called(cowboy_req, reply, [418, '_']))
+        ?assert(stunt:called(cowboy_req, reply, [418, '_']))
     end}.
 
 reply_default_test_() ->
     {setup, ?SETUP, ?CLEANUP, fun() ->
         Req = nova_test_helper:mock_req(<<"GET">>, <<"/">>),
         ?assertMatch(#{resp_status_code := 200}, nova_handler:reply(maps:remove(resp_status_code, Req))),
-        ?assert(meck:called(cowboy_req, reply, [200, '_']))
+        ?assert(stunt:called(cowboy_req, reply, [200, '_']))
     end}.

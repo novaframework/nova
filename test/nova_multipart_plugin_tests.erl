@@ -20,9 +20,9 @@ non_multipart_req_test() ->
 
 missing_boundary_test_() ->
     {setup,
-     fun() -> meck:new(cowboy_req, [passthrough]),
-              meck:expect(cowboy_req, reply, fun(Status, Req) -> Req#{replied => Status} end) end,
-     fun(_) -> meck:unload(cowboy_req) end,
+     fun() -> stunt:new(cowboy_req, [passthrough]),
+              stunt:expect(cowboy_req, reply, fun(Status, Req) -> Req#{replied => Status} end) end,
+     fun(_) -> stunt:unload(cowboy_req) end,
      fun() ->
          Req = nova_test_helper:mock_req(<<"POST">>, <<"/upload">>),
          Req0 = nova_test_helper:with_content_type(<<"multipart/form-data">>, Req),
@@ -33,9 +33,9 @@ missing_boundary_test_() ->
 
 misconfigured_handler_test_() ->
     {setup,
-     fun() -> meck:new(cowboy_req, [passthrough]),
-              meck:expect(cowboy_req, reply, fun(Status, Req) -> Req#{replied => Status} end) end,
-     fun(_) -> meck:unload(cowboy_req) end,
+     fun() -> stunt:new(cowboy_req, [passthrough]),
+              stunt:expect(cowboy_req, reply, fun(Status, Req) -> Req#{replied => Status} end) end,
+     fun(_) -> stunt:unload(cowboy_req) end,
      [fun() ->
           Req = nova_test_helper:mock_req(<<"POST">>, <<"/upload">>),
           {stop, Req1, state} = nova_multipart_plugin:pre_request(Req, env, Options, state),
@@ -54,7 +54,7 @@ case_insensitive_content_type_test_() ->
     Parts = [{data_part(<<"title">>), <<"a picture">>}],
     {setup,
      fun() -> mock_cowboy_req(Parts) end,
-     fun(_) -> meck:unload(cowboy_req) end,
+     fun(_) -> stunt:unload(cowboy_req) end,
      fun() ->
          Req = nova_test_helper:mock_req(<<"POST">>, <<"/upload">>),
          Req0 = nova_test_helper:with_content_type(
@@ -78,9 +78,9 @@ multipart_req() ->
 %% delivered as {more, ...}; a chunk or Headers of {raise, Class, Reason}
 %% raises the way cowboy_req does on a stalled or malformed read.
 mock_cowboy_req(Parts) ->
-    meck:new(cowboy_req, [passthrough]),
+    stunt:new(cowboy_req, [passthrough]),
     Pid = spawn(fun() -> part_server(Parts) end),
-    meck:expect(cowboy_req, read_part,
+    stunt:expect(cowboy_req, read_part,
                 fun(Req) ->
                     case call(Pid, next_part) of
                         done -> {done, Req};
@@ -88,7 +88,7 @@ mock_cowboy_req(Parts) ->
                         {part, Headers} -> {ok, Headers, Req}
                     end
                 end),
-    meck:expect(cowboy_req, read_part_body,
+    stunt:expect(cowboy_req, read_part_body,
                 fun(Req, _Opts) ->
                     case call(Pid, next_chunk) of
                         {last, {raise, Class, Reason}} -> erlang:Class(Reason);
@@ -97,7 +97,7 @@ mock_cowboy_req(Parts) ->
                         {more, Data} -> {more, Data, Req}
                     end
                 end),
-    meck:expect(cowboy_req, reply, fun(Status, Req) -> Req#{replied => Status} end).
+    stunt:expect(cowboy_req, reply, fun(Status, Req) -> Req#{replied => Status} end).
 
 call(Pid, Msg) ->
     Pid ! {self(), Msg},
@@ -144,7 +144,7 @@ file_part(Name, Filename, ContentType) ->
 multipart_test_(Parts, OptionsFun, Assertions) ->
     {setup,
      fun() -> mock_cowboy_req(Parts) end,
-     fun(_) -> meck:unload(cowboy_req) end,
+     fun(_) -> stunt:unload(cowboy_req) end,
      fun() ->
          Options = OptionsFun(self()),
          Result = nova_multipart_plugin:pre_request(multipart_req(), env, Options, state),

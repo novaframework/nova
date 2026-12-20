@@ -10,29 +10,29 @@ setup() ->
     persistent_term:put(nova_plugins, []),
     {ok, Pid} = nova_plugin_manager:start_link(),
     %% Set up mock plugin module
-    meck:new(test_plugin, [non_strict, no_link]),
-    meck:expect(test_plugin, plugin_info, fun() ->
+    stunt:new(test_plugin, [non_strict, no_link]),
+    stunt:expect(test_plugin, plugin_info, fun() ->
         #{title => <<"Test Plugin">>, version => <<"1.0.0">>}
     end),
-    meck:expect(test_plugin, init, fun() -> #{initialized => true} end),
-    meck:expect(test_plugin, stop, fun() -> ok end),
+    stunt:expect(test_plugin, init, fun() -> #{initialized => true} end),
+    stunt:expect(test_plugin, stop, fun() -> ok end),
     %% Plugin without init
-    meck:new(test_plugin_no_init, [non_strict, no_link]),
-    meck:expect(test_plugin_no_init, plugin_info, fun() ->
+    stunt:new(test_plugin_no_init, [non_strict, no_link]),
+    stunt:expect(test_plugin_no_init, plugin_info, fun() ->
         #{title => <<"No Init Plugin">>, version => <<"0.1.0">>}
     end),
     %% Plugin with old tuple format for plugin_info
-    meck:new(test_plugin_old, [non_strict, no_link]),
-    meck:expect(test_plugin_old, plugin_info, fun() ->
+    stunt:new(test_plugin_old, [non_strict, no_link]),
+    stunt:expect(test_plugin_old, plugin_info, fun() ->
         {<<"Old Plugin">>, <<"2.0.0">>, <<"Author">>, <<"Desc">>, <<"URL">>}
     end),
     {Prev, Pid}.
 
 cleanup({Prev, Pid}) ->
     gen_server:stop(Pid),
-    meck:unload(test_plugin),
-    meck:unload(test_plugin_no_init),
-    meck:unload(test_plugin_old),
+    stunt:unload(test_plugin),
+    stunt:unload(test_plugin_no_init),
+    stunt:unload(test_plugin_old),
     persistent_term:erase(nova_plugins),
     nova_test_helper:cleanup_nova_env(Prev).
 
@@ -161,18 +161,18 @@ stop_with_state_test() ->
     Prev = nova_test_helper:setup_nova_env(),
     application:set_env(nova, dispatch_backend, persistent_term),
     persistent_term:put(nova_plugins, []),
-    meck:new(test_stop_plugin, [non_strict, no_link]),
-    meck:expect(test_stop_plugin, plugin_info, fun() ->
+    stunt:new(test_stop_plugin, [non_strict, no_link]),
+    stunt:expect(test_stop_plugin, plugin_info, fun() ->
         #{title => <<"Stop Plugin">>, version => <<"1.0.0">>}
     end),
-    meck:expect(test_stop_plugin, init, fun() -> #{started => true} end),
-    meck:expect(test_stop_plugin, stop, fun(_State) -> ok end),
+    stunt:expect(test_stop_plugin, init, fun() -> #{started => true} end),
+    stunt:expect(test_stop_plugin, stop, fun(_State) -> ok end),
     {ok, Pid} = nova_plugin_manager:start_link(),
     ok = nova_plugin_manager:add_plugin(test_stop_plugin),
     _ = sys:get_state(Pid),
     gen_server:stop(Pid),
-    ?assert(meck:called(test_stop_plugin, stop, [#{started => true}])),
-    meck:unload(test_stop_plugin),
+    ?assert(stunt:called(test_stop_plugin, stop, [#{started => true}])),
+    stunt:unload(test_stop_plugin),
     persistent_term:erase(nova_plugins),
     nova_test_helper:cleanup_nova_env(Prev).
 
@@ -181,21 +181,21 @@ stop_crash_test() ->
     application:set_env(nova, dispatch_backend, persistent_term),
     persistent_term:put(nova_plugins, []),
     Info = fun() -> #{title => <<"Stop Plugin">>, version => <<"1.0.0">>} end,
-    meck:new(test_crash_stop_plugin, [non_strict, no_link]),
-    meck:expect(test_crash_stop_plugin, plugin_info, Info),
-    meck:expect(test_crash_stop_plugin, stop, fun(_State) -> error(boom) end),
-    meck:new(test_ok_stop_plugin, [non_strict, no_link]),
-    meck:expect(test_ok_stop_plugin, plugin_info, Info),
-    meck:expect(test_ok_stop_plugin, stop, fun(_State) -> ok end),
+    stunt:new(test_crash_stop_plugin, [non_strict, no_link]),
+    stunt:expect(test_crash_stop_plugin, plugin_info, Info),
+    stunt:expect(test_crash_stop_plugin, stop, fun(_State) -> error(boom) end),
+    stunt:new(test_ok_stop_plugin, [non_strict, no_link]),
+    stunt:expect(test_ok_stop_plugin, plugin_info, Info),
+    stunt:expect(test_ok_stop_plugin, stop, fun(_State) -> ok end),
     {ok, Pid} = nova_plugin_manager:start_link(),
     unlink(Pid),
     ok = nova_plugin_manager:add_plugin(test_crash_stop_plugin),
     ok = nova_plugin_manager:add_plugin(test_ok_stop_plugin),
     _ = sys:get_state(Pid),
     ok = gen_server:stop(Pid),
-    ?assert(meck:called(test_crash_stop_plugin, stop, '_')),
-    ?assert(meck:called(test_ok_stop_plugin, stop, '_')),
-    meck:unload(test_crash_stop_plugin),
-    meck:unload(test_ok_stop_plugin),
+    ?assert(stunt:called(test_crash_stop_plugin, stop, '_')),
+    ?assert(stunt:called(test_ok_stop_plugin, stop, '_')),
+    stunt:unload(test_crash_stop_plugin),
+    stunt:unload(test_ok_stop_plugin),
     persistent_term:erase(nova_plugins),
     nova_test_helper:cleanup_nova_env(Prev).
