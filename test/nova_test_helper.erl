@@ -1,6 +1,7 @@
 -module(nova_test_helper).
 -export([
          mock_req/2,
+         req/0,
          reply/2,
          with_header/3,
          with_json_body/2,
@@ -29,6 +30,27 @@ make_tmp_dir(Name) ->
     Dir = filename:join("/tmp", lists:flatten([Name, $_, os:getpid(), $_, Unique])),
     ok = file:make_dir(Dir),
     Dir.
+
+%% Every key cowboy_req:req() requires, for a test that hands a request to a
+%% typed function.
+-spec req() -> cowboy_req:req().
+req() ->
+    #{method => ~"GET",
+      version => 'HTTP/1.1',
+      scheme => ~"http",
+      host => ~"localhost",
+      port => 8080,
+      path => ~"/",
+      qs => ~"",
+      headers => #{},
+      peer => {{127, 0, 0, 1}, 50000},
+      sock => {{127, 0, 0, 1}, 8080},
+      cert => undefined,
+      ref => nova_test,
+      pid => self(),
+      streamid => 1,
+      has_body => false,
+      body_length => 0}.
 
 %% Build a minimal cowboy_req-like map for testing pure handler logic.
 %% We avoid depending on nova_test (circular dep) and cowboy internals.

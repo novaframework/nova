@@ -28,11 +28,13 @@ nested_test() ->
     ?assertMatch({shutdown, {failed_to_start_child, ranch_acceptors_sup, {child, undefined, ref, _}}}, Redacted).
 
 improper_test() ->
-    ?assertEqual([{certfile, "cert.pem"}, {key, redacted} | {password, redacted}],
-                 nova_redact:tls_options([{certfile, "cert.pem"}, {key, {rsa, ~"der"}} | {password, "secret"}])).
+    ?assertEqual(nova_test_helper:improper_list([{certfile, "cert.pem"}, {key, redacted}], {password, redacted}),
+                 nova_redact:tls_options(nova_test_helper:improper_list([{certfile, "cert.pem"}, {key, {rsa, ~"der"}}],
+                                                                        {password, "secret"}))).
 
 untouched_test() ->
-    ?assertEqual([eaddrinuse, 1, ~"key", [a | b]], nova_redact:tls_options([eaddrinuse, 1, ~"key", [a | b]])).
+    Improper = nova_test_helper:improper_list([a], b),
+    ?assertEqual([eaddrinuse, 1, ~"key", Improper], nova_redact:tls_options([eaddrinuse, 1, ~"key", Improper])).
 
 stacktrace_test() ->
     Location = [{file, "nova_sup.erl"}, {line, 1}],

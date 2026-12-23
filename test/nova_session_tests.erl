@@ -47,6 +47,10 @@ cleanup(Pid) ->
 sync() ->
     nova_session_ets:get_value(<<"__sync__">>, <<"__sync__">>).
 
+-spec req(binary()) -> cowboy_req:req().
+req(Scheme) ->
+    (nova_test_helper:req())#{scheme => Scheme}.
+
 req_with_session(SessionId) ->
     #{nova_session_id => SessionId}.
 
@@ -172,7 +176,7 @@ value_of_any_type_is_kept_as_it_is() ->
     ?assertEqual({ok, Cart}, nova_session:get(Req, ~"cart")).
 
 get_missing_session() ->
-    Req = #{},
+    Req = nova_test_helper:req(),
     ?assertEqual({error, not_found}, nova_session:get(Req, <<"key">>)).
 
 get_missing_key() ->
@@ -219,7 +223,7 @@ cookie_fallback() ->
     ?assertEqual({ok, <<"works">>}, nova_session:get(Req, <<"via_cookie">>)).
 
 no_session_returns_error() ->
-    Req = #{},
+    Req = nova_test_helper:req(),
     ?assertEqual({error, not_found}, nova_session:get(Req, <<"key">>)),
     ?assertEqual({error, session_id_not_set}, nova_session:set(Req, <<"k">>, <<"v">>)).
 
@@ -230,7 +234,7 @@ unparsable_cookie() ->
     ?assertEqual({error, session_id_not_set}, nova_session:set(Req, ~"k", ~"v")).
 
 no_session_delete_returns_ok() ->
-    Req = #{},
+    Req = nova_test_helper:req(),
     ?assertEqual({ok, Req}, nova_session:delete(Req)),
     ?assertEqual({ok, Req}, nova_session:delete(Req, <<"key">>)).
 
@@ -799,12 +803,12 @@ cookie_opts_test_() ->
 opts_prod() ->
     application:set_env(nova, environment, prod),
     ?assertEqual(#{path => ~"/", http_only => true, same_site => lax, secure => true, max_age => 1209600},
-                 nova_session:cookie_opts(#{scheme => ~"http"})).
+                 nova_session:cookie_opts(req(~"http"))).
 
 opts_dev() ->
     application:set_env(nova, environment, dev),
-    ?assertMatch(#{secure := false}, nova_session:cookie_opts(#{scheme => ~"http"})),
-    ?assertMatch(#{secure := true}, nova_session:cookie_opts(#{scheme => ~"https"})).
+    ?assertMatch(#{secure := false}, nova_session:cookie_opts(req(~"http"))),
+    ?assertMatch(#{secure := true}, nova_session:cookie_opts(req(~"https"))).
 
 %% A value of the wrong type leaves the default in place.
 opts_configured() ->
@@ -812,31 +816,31 @@ opts_configured() ->
     application:set_env(nova, session_cookie_opts,
                         #{same_site => strict, path => "/x", http_only => false, domain => ~"example.com"}),
     ?assertMatch(#{same_site := strict, path := ~"/", http_only := false, domain := ~"example.com"},
-                 nova_session:cookie_opts(#{scheme => ~"http"})).
+                 nova_session:cookie_opts(req(~"http"))).
 
 %% A browser only keeps a __Host- cookie that is Secure, has Path=/ and no
 %% Domain, so those win over session_cookie_opts.
 opts_host_prefix() ->
     application:set_env(nova, session_cookie_opts,
                         #{domain => ~"example.com", path => ~"/app", secure => false, same_site => strict}),
-    Opts = nova_session:cookie_opts(#{scheme => ~"http"}),
+    Opts = nova_session:cookie_opts(req(~"http")),
     ?assertEqual(#{path => ~"/", http_only => true, same_site => strict, secure => true, max_age => 1209600},
                  Opts),
     application:set_env(nova, environment, dev),
     application:set_env(nova, session_cookie_name, ~"__Host-sid"),
-    ?assertEqual(Opts, nova_session:cookie_opts(#{scheme => ~"http"})).
+    ?assertEqual(Opts, nova_session:cookie_opts(req(~"http"))).
 
 %% The cookie lasts as long as the server keeps the session.
 opts_max_age() ->
-    ?assertMatch(#{max_age := 1209600}, nova_session:cookie_opts(#{scheme => ~"https"})),
+    ?assertMatch(#{max_age := 1209600}, nova_session:cookie_opts(req(~"https"))),
     application:set_env(nova, session_max_age, 60),
-    ?assertMatch(#{max_age := 60}, nova_session:cookie_opts(#{scheme => ~"https"})),
+    ?assertMatch(#{max_age := 60}, nova_session:cookie_opts(req(~"https"))),
     application:set_env(nova, session_max_age, 0),
-    ?assertMatch(#{max_age := 1209600}, nova_session:cookie_opts(#{scheme => ~"https"})),
+    ?assertMatch(#{max_age := 1209600}, nova_session:cookie_opts(req(~"https"))),
     application:set_env(nova, session_max_age, infinity),
-    ?assertNot(is_map_key(max_age, nova_session:cookie_opts(#{scheme => ~"https"}))),
+    ?assertNot(is_map_key(max_age, nova_session:cookie_opts(req(~"https")))),
     application:set_env(nova, session_cookie_opts, #{max_age => 3600}),
-    ?assertMatch(#{max_age := 3600}, nova_session:cookie_opts(#{scheme => ~"https"})).
+    ?assertMatch(#{max_age := 3600}, nova_session:cookie_opts(req(~"https"))).
 
 %%--------------------------------------------------------------------
 %% The name of the cookie and the session id a request presents
@@ -877,7 +881,7 @@ name_outside_dev() ->
 name_in_dev() ->
     application:set_env(nova, environment, dev),
     ?assertEqual(~"session_id", nova_session:cookie_name()),
-    ?assertMatch(#{secure := false}, nova_session:cookie_opts(#{scheme => ~"http"})).
+    ?assertMatch(#{secure := false}, nova_session:cookie_opts(req(~"http"))).
 
 name_configured() ->
     application:set_env(nova, session_cookie_name, ~"sid"),
@@ -1013,7 +1017,7 @@ prefix_fits() ->
     application:set_env(nova, session_cookie_name, ~"session_id"),
     ?assertEqual(ok, nova_session:validate_cookie_config()),
     ?assertMatch(#{domain := ~"example.com", path := ~"/app", secure := false},
-                 nova_session:cookie_opts(#{scheme => ~"http"})),
+                 nova_session:cookie_opts(req(~"http"))),
     application:unset_env(nova, session_cookie_name),
     application:set_env(nova, environment, dev),
     ?assertEqual(ok, nova_session:validate_cookie_config()).
