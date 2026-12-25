@@ -27,12 +27,9 @@ To use this handler, register it in your application's supervisor or initializat
 
 ## Handler Return Types
 
-A handler can return two different types:
+A handler must return `{ok, Req}`. Nova then sends the response: the status in the request's `resp_status_code` (200 if unset), with the headers and body the handler set using `cowboy_req:set_resp_headers/2` and `cowboy_req:set_resp_body/2`. Any other return, `{error, Reason}` included, is treated as a crash and the request fails with a 500.
 
-- `{ok, Req}` – To continue the request process
-- `{error, Reason}` – Triggers Nova to render a 500 error page to the user.
-
-Remember that Nova is built around *Cowboy* so if you need to send a response to the requester then use `cowboy_req:reply/2`. Read more about cowboy_req at [https://ninenines.eu/docs/en/cowboy/2.6/manual/cowboy_req](https://ninenines.eu/docs/en/cowboy/2.6/manual/cowboy_req/)
+Do not call `cowboy_req:reply/2` in a handler. Nova sends the response itself after the handler returns, and a second reply fails the request. Read more about cowboy_req at [https://ninenines.eu/docs/en/cowboy/2.21/manual/cowboy_req](https://ninenines.eu/docs/en/cowboy/2.21/manual/cowboy_req/)
 
 ## Built-in Handlers
 
@@ -42,7 +39,7 @@ Nova provides several built-in handlers for common response types, such as:
 - **HTML Handler:** Renders HTML templates and sets the appropriate headers. Use like `{ok, VariablesMap, OptionsMap}`
 - **HTTP Status handler:** Returns a plain HTTP status without any content. Use like `{status, StatusCode}`
 
-There's a few more and the easiest way to read more about them check the [docs](https://hexdocs.pm/nova/nova_basic_handler.html)
+There are a few more, `redirect`, `sendfile` and `ws`. The [controllers](controllers.md) guide describes every built-in return.
 
 ## Usage Example
 
@@ -78,7 +75,7 @@ Once registered, when a controller returns `{console, Format, Args}`, Nova will 
 
 - You can define handlers for custom types, enabling new response patterns.
 - Handlers can also perform post-processing, such as logging, analytics, or header manipulation.
-- You may unregister or override default handlers if needed.
+- Registering on a name that is taken keeps the existing handler. To replace a default handler, unregister it with `nova_handlers:unregister_handler/1` first.
 
 ## Best Practices
 

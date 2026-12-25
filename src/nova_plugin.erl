@@ -3,17 +3,18 @@
 %%% Created : 12 Feb 2020 by Niclas Axelsson <niclas@burbas.se>
 -module(nova_plugin).
 -moduledoc """
-Plugins can be run at two different times; either in the beginning or at the end of a request. They can modify both the actual request or the nova-state. A plugin is implemented with the nova_plugin behaviour and needs to implement three different functions: pre_request/2, post_request/2 and plugin_info/0.
+Behaviour for plugins. A plugin runs before the controller (`pre_request`), after it (`post_request`), or both, as configured in the `plugins` list of the Nova configuration or of a route group. See the [plugins](plugins.md) guide.
 
-A plugin can return either \{ok, NewState\}, \{break, NewState\}, \{stop, NewState\}, \{error, Reason\}.
+A plugin implements `c:pre_request/4` and/or `c:post_request/4`, plus `c:plugin_info/0`. Both request callbacks get the Cowboy request, the middleware environment, the options given in the configuration and the plugin's state, and return one of:
 
-\{ok, NewState\} will continue the normal execution with the NewState.
+* `{ok, Req, State}`: continue with the next plugin.
+* `{ok, Reply, Req, State}`: set `Reply` (see `t:reply/0`) as the response and continue.
+* `{stop, Req, State}`: end the request here. The plugin must already have sent a response, for example with `cowboy_req:reply/4`.
+* `{stop, Reply, Req, State}`: end the request with `Reply` as the response. A `pre_request` plugin can also stop with anything a controller can return.
+* `{error, Reason}`: end the request with a 500 page.
+* `{break, Req, State}` and `{break, Reply, Req, State}`: deprecated aliases of the `stop` returns above, which they behave exactly like. Nova logs a warning the first time a plugin module returns one. Return `stop` instead.
 
-\{break, NewState\} breaks the execution of the current plugin-chain. This means that if a pre_request-plugin returns the break-statement the rest of the plugins in that chain will be skipped.
-
-\{stop, NewState\} stops the execution. The plugin is responsible in this case for returning a proper response to the client.
-
-\{error, Reason\} will stop the execution and call the nova_error plugin, resulting in a 500 response back to the user. If debug mode is enabled the reason will be returned in the 500-response.
+The `State` in the return is stored and passed to the plugin's next call, on any request. It starts as what `c:init/0` returns, or `#{}` if the plugin has no `init/0`.
 """.
 
 -doc "The phase a plugin runs in: before or after the controller.".
@@ -41,9 +42,7 @@ It takes a state as argument and should return ok.
 -optional_callbacks([stop/1]).
 
 -doc """
-This function is called before the request is processed. It can modify the request
-and the nova-state. It takes a state and a map of options as arguments and should return
-either `{ok, NewState}`, `{break, NewState}`, `{stop, NewState}`, or `{error, Reason}`.
+Called before the controller. It can modify the request and the plugin's state, and returns one of the values listed in the module documentation.
 
 `{stop, Return, Req, NewState}` with any return a controller can give, such as
 `{json, ...}`, `{status, ...}`, `{ok, ...}`, `{view, ...}`, `{redirect, ...}` or
@@ -65,10 +64,7 @@ implementer. A return with no registered handler is a `500`.
 -optional_callbacks([pre_request/4]).
 
 -doc """
-This function is called after the request is processed. It can modify the request.
-It takes a state and a map of options as arguments and should return
-either `{ok, NewState}`, `{break, NewState}`, `{stop, NewState}` or `{error, Reason}`.
-The state is only used if there's another plugin invoked after this one.
+Called after the controller has answered. It returns one of the values listed in the module documentation, except a controller return. The controller has normally sent the response already, so a `Reply` no longer changes it.
 """.
 -callback post_request(Req :: cowboy_req:req(), Env :: any(),
                        Options :: map(), PluginState :: any()) ->
