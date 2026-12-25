@@ -66,17 +66,14 @@ websocket_info(Msg, State = #{mod := Mod}) ->
 -doc false.
 terminate(Reason, PartialReq, State = #{controller_data := ControllerData, mod := Mod, plugins := Plugins}) ->
     case erlang:function_exported(Mod, terminate, 3) of
-        true ->
-            erlang:apply(Mod, terminate, [Reason, PartialReq, ControllerData]),
-            %% Call post_ws_connection-plugins
-            TerminatePlugins = proplists:get_value(post_ws_connection, Plugins, []),
-            ControllerState = #{module => Mod,
-                                function => terminate,
-                                arguments => [Reason, PartialReq, State]},
-            run_plugins(TerminatePlugins, post_ws_connection, ControllerState, State);
-        _ ->
-            ok
-    end;
+        true -> erlang:apply(Mod, terminate, [Reason, PartialReq, ControllerData]);
+        false -> ok
+    end,
+    TerminatePlugins = proplists:get_value(post_ws_connection, Plugins, []),
+    ControllerState = #{module => Mod,
+                        function => terminate,
+                        arguments => [Reason, PartialReq, State]},
+    run_plugins(TerminatePlugins, post_ws_connection, ControllerState, State);
 terminate(Reason, PartialReq, State) ->
     ?LOG_ERROR(#{msg => <<"Terminate called">>, reason => Reason, partial_req => PartialReq, state => State}),
     ok.

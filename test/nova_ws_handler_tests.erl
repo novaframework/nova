@@ -266,7 +266,22 @@ terminate_skips_if_not_exported_test_() ->
         meck:new(test_ws_mod_no_term, [non_strict, no_link]),
         State = #{mod => test_ws_mod_no_term, controller_data => #{},
                   plugins => []},
-        ?assertEqual(ok, nova_ws_handler:terminate(normal, #{}, State)),
+        ?assertMatch({ok, _}, nova_ws_handler:terminate(normal, #{}, State)),
+        ?assertNot(meck:called(test_ws_mod_no_term, terminate, '_')),
+        meck:unload(test_ws_mod_no_term)
+    end}.
+
+terminate_runs_plugins_if_not_exported_test_() ->
+    {setup, ?SETUP, ?CLEANUP, fun() ->
+        meck:new(test_ws_mod_no_term, [non_strict, no_link]),
+        meck:new(test_ws_plugin, [non_strict, no_link]),
+        meck:expect(test_ws_plugin, post_ws_connection,
+            fun(_CS, State, _Opts) -> {ok, #{}, State} end),
+        State = #{mod => test_ws_mod_no_term, controller_data => #{},
+                  plugins => [{post_ws_connection, [{test_ws_plugin, []}]}]},
+        nova_ws_handler:terminate(normal, #{}, State),
+        ?assert(meck:called(test_ws_plugin, post_ws_connection, '_')),
+        meck:unload(test_ws_plugin),
         meck:unload(test_ws_mod_no_term)
     end}.
 
