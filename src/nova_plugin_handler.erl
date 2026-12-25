@@ -36,6 +36,15 @@ run_plugins([{Callback, Options}|Tl], CallbackType, Req, Env) when is_function(C
         end,
 
     try Callback(Req, Env, Options, State) of
+        {break, Req0, _} = Break ->
+            deprecated_break(Callback),
+            set_state(Callback, Break),
+            {stop, Req0};
+        {break, Reply, Req0, _} = Break ->
+            deprecated_break(Callback),
+            set_state(Callback, Break),
+            Req1 = stop_reply(Reply, Callback, CallbackType, Req0),
+            {stop, nova_handler:reply(Req1)};
         {error, Reason} ->
             {module, Plugin} = erlang:fun_info(Callback, module),
             ?LOG_ERROR(#{msg => ~"Plugin returned an error", plugin => Plugin, reason => Reason}),
@@ -48,11 +57,6 @@ run_plugins([{Callback, Options}|Tl], CallbackType, Req, Env) when is_function(C
                 {ok, Reply, Req0, _State0} ->
                     Req1 = handle_reply(Reply, Req0),
                     run_plugins(Tl, CallbackType, Req1, Env);
-                {break, Req0, _State0} ->
-                    {ok, Req0, Env#{plugin_state => CallbackType}};
-                {break, Reply, Req0, _State0} ->
-                    Req1 = handle_reply(Reply, Req0),
-                    {ok, Req1, Env#{plugin_state => CallbackType}};
                 {stop, Req0, _State0} ->
                     {stop, Req0};
                 {stop, Reply, Req0, _State0} ->
@@ -66,6 +70,18 @@ run_plugins([{Callback, Options}|Tl], CallbackType, Req, Env) when is_function(C
                                         reason => Reason,
                                         stacktrace => Stacktrace}},
             plugin_failed(Req0, CallbackType, Env)
+    end.
+
+deprecated_break(Callback) ->
+    {module, Plugin} = erlang:fun_info(Callback, module),
+    Key = {?MODULE, break_warned, Plugin},
+    case persistent_term:get(Key, false) of
+        true ->
+            ok;
+        false ->
+            persistent_term:put(Key, true),
+            ?LOG_WARNING(#{msg => ~"Plugin returned break, which is deprecated and behaves like stop. Return stop instead",
+                           plugin => Plugin})
     end.
 
 plugin_failed(Req, CallbackType, Env) ->

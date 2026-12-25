@@ -50,6 +50,16 @@ routes(_Environment) ->
                    {post_request, nova_test_app_plugin, #{}}],
        routes => [{"/", fun nova_test_app_controller:index/1, #{methods => [get]}}]},
 
+     %% Groups whose pre_request plugin breaks with a reply, as nova_oidcc
+     %% answers anonymous users. The controller must not run.
+     #{prefix => "/plugin-break-redirect",
+       plugins => [{pre_request, nova_test_app_break_plugin, #{reply => {redirect, "/login"}}}],
+       routes => [{"/", fun nova_test_app_controller:index/1, #{methods => [get]}}]},
+     #{prefix => "/plugin-break-reply",
+       plugins => [{pre_request, nova_test_app_break_plugin,
+                    #{reply => {reply, 403, <<"forbidden">>}}}],
+       routes => [{"/", fun nova_test_app_controller:index/1, #{methods => [get]}}]},
+
      %% A prefixed group behind a security callback.
      #{prefix => "/secure",
        security => fun nova_test_app_security:check/1,
