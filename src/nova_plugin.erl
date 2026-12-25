@@ -9,10 +9,10 @@ A plugin implements `c:pre_request/4` and/or `c:post_request/4`, plus `c:plugin_
 
 * `{ok, Req, State}`: continue with the next plugin.
 * `{ok, Reply, Req, State}`: set `Reply` (see `t:reply/0`) as the response and continue.
-* `{break, Req, State}` or `{break, Reply, Req, State}`: skip the rest of the plugins in this phase and carry on with the request.
 * `{stop, Req, State}`: end the request here. The plugin must already have sent a response, for example with `cowboy_req:reply/4`.
 * `{stop, Reply, Req, State}`: end the request with `Reply` as the response. A `pre_request` plugin can also stop with anything a controller can return.
 * `{error, Reason}`: end the request with a 500 page.
+* `{break, Req, State}` and `{break, Reply, Req, State}`: deprecated aliases of the `stop` returns above, which they behave exactly like. Nova logs a warning the first time a plugin module returns one. Return `stop` instead.
 
 The `State` in the return is stored and passed to the plugin's next call, on any request. It starts as what `c:init/0` returns, or `#{}` if the plugin has no `init/0`.
 """.
