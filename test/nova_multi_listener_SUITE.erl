@@ -242,7 +242,7 @@ tls_configuration(Port) ->
                        password => "a password"}}.
 
 without_secrets(Term) ->
-    Said = unicode:characters_to_binary(io_lib:format("~0p", [Term])),
+    Said = iolist_to_binary(io_lib:format("~0p", [Term])),
     ?assertEqual(nomatch, binary:match(Said, [~"a private key", ~"a password"])),
     ?assertNotEqual(nomatch, binary:match(Said, ~"/no/such/cert.pem")).
 

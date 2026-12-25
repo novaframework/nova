@@ -40,7 +40,7 @@ assert_session_cookie_kept(Cookie) ->
 sessions_off_test() ->
     application:set_env(nova, use_sessions, false),
     try
-        {[{req, Req}], _} = nova_stream_h:init(1, #{headers => #{}}, #{stream_handlers => [?MODULE]}),
+        {[{req, Req}], _} = nova_stream_h:init(1, nova_test_helper:req(), #{stream_handlers => [?MODULE]}),
         ?assertNot(is_map_key(nova_session_id, Req)),
         ?assertNot(is_map_key(resp_cookies, Req))
     after

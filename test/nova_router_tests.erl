@@ -765,7 +765,7 @@ add_routes_empty_test_() ->
 add_routes_invalid_throws_test_() ->
     {setup, ?SETUP, ?CLEANUP, fun() ->
         ?assertThrow({error, {invalid_routes, my_app, not_a_list}},
-                     nova_router:add_routes(my_app, not_a_list))
+                     nova_router:add_routes(my_app, nova_test_typing:ill_typed(not_a_list)))
     end}.
 
 %% Regression: add_routes/2 used to crash with {badkey, router_file}
