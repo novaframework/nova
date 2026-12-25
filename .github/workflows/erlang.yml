@@ -299,3 +299,26 @@ jobs:
       tag: ${{ needs.release.outputs.tag }}
       otp-version: '28.5'
       rebar3-version: '3.28.0'
+
+  dependencies:
+    name: Dependency audit and SBOM scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - uses: Taure/erlang-ci@v2.15.3
+        with:
+          otp-version: '29'
+      - uses: Taure/erlang-ci/audit@v2.15.3
+        with:
+          provenance: 'true'
+      - uses: Taure/erlang-ci/sbom@v2.15.3
+        with:
+          scan: 'true'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
