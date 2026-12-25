@@ -16,6 +16,7 @@
          drain/0
         ]).
 
+-doc "State carried by Nova plugins and handlers. Any term.".
 -type state() :: any().
 -export_type([state/0]).
 

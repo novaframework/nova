@@ -51,8 +51,10 @@
 -include("../include/nova_router.hrl").
 -include("../include/nova.hrl").
 
+-doc "Path bindings of a matched route, keyed by binding name.".
 -type bindings() :: #{binary() := binary()}.
 
+-doc "Result of `lookup_url/1,2,3`. `PathInfo` is present when a `[...]` catch-all matched trailing segments; `comparator_not_found` means the path matched but the method did not.".
 -type lookup_result() :: {ok, bindings(), Value :: term()} |
                          {ok, bindings(), Value :: term(), PathInfo :: [binary()]} |
                          {error, not_found} |
@@ -60,8 +62,13 @@
 
 -export_type([bindings/0, lookup_result/0]).
 
-%% This module is also exposing callbacks for routers
+-doc """
+Returns the route groups of the application for the environment Nova runs in (`nova:get_environment/0`). Each map is a route group as described in the [routing](routing.md) guide.
+""".
 -callback routes(Env :: atom()) -> Routes :: [map()].
+-doc """
+Returns controllers whose routes are added to those from `c:routes/1`. Nova calls `nova_controller:routes(Controller, Env)` for each entry and appends the result.
+""".
 -callback controllers(Env :: atom()) -> Controllers :: [module() | {module(), map()}].
 
 -optional_callbacks([routes/1, controllers/1]).
@@ -76,13 +83,16 @@
 %% listeners on different ports do not serve each other's routes. The default
 %% listener uses nova_dispatch, which is also what every existing caller and
 %% every stored dispatch table already uses.
+-doc "Identifies a routing table. The bootstrap listener's table is `nova_dispatch`; each listener started by `nova_sup:add_application/2` has its own.".
 -type dispatch_key() :: term().
 -export_type([dispatch_key/0]).
 
+-doc "The applications compiled into the default routing table, with their prefixes.".
 -spec compiled_apps() -> [{App :: atom(), Prefix :: list()}].
 compiled_apps() ->
     compiled_apps(?NOVA_DISPATCH).
 
+-doc "As `compiled_apps/0`, but for the routing table addressed by `DispatchKey`.".
 -spec compiled_apps(DispatchKey :: dispatch_key()) -> [{App :: atom(), Prefix :: list()}].
 compiled_apps(DispatchKey) ->
     StorageBackend = storage_backend(),
@@ -90,10 +100,13 @@ compiled_apps(DispatchKey) ->
 
 
 %% TODO! We need to implement a way to get and remove plugins for a path
+-doc "The modules of every plugin referenced by a compiled route, sorted and without duplicates.".
+-spec plugins() -> [module()].
 plugins() ->
     StorageBackend = storage_backend(),
     StorageBackend:get(?NOVA_PLUGINS, []).
 
+-doc "Compiles the routes of the given applications, and their sub-applications, into the default routing table. An application can be given as `{App, Options}`, with the options described in the [multi-app](multi-app.md) guide.".
 -spec compile(Apps :: [atom() | {atom(), map()}]) -> nova_routing_trie:trie().
 compile(Apps) ->
     compile(Apps, ?NOVA_DISPATCH).
@@ -113,6 +126,7 @@ compile(Apps, DispatchKey) ->
     StorageBackend:put(DispatchKey, Dispatch),
     Dispatch.
 
+-doc false.
 -spec execute(Req, Env :: cowboy_middleware:env()) -> {ok, Req, Env0} | {stop, Req}
                                                           when Req::cowboy_req:req(),
                                                                Env0::cowboy_middleware:env().
@@ -170,14 +184,17 @@ execute(Req = #{host := Host, path := Path, method := Method}, Env) ->
             render_status_page(Host, 404, #{error => Error}, Req, Env)
     end.
 
+-doc "Looks up `Path` in the default routing table for any host and any method.".
 -spec lookup_url(Path :: nova_routing_trie:path()) -> lookup_result().
 lookup_url(Path) ->
     lookup_url('_', Path).
 
+-doc "Looks up `Path` in the default routing table for `Host` and any method. `'_'` matches any host.".
 -spec lookup_url(Host :: binary() | atom(), Path :: nova_routing_trie:path()) -> lookup_result().
 lookup_url(Host, Path) ->
     lookup_url(Host, Path, '_').
 
+-doc "Looks up `Path` in the default routing table for `Host` and `Method`. A route registered for a specific method wins over one for any method.".
 -spec lookup_url(Host :: binary() | atom(), Path :: nova_routing_trie:path(),
                  Method :: nova_routing_trie:comparator()) -> lookup_result().
 lookup_url(Host, Path, Method) ->
@@ -527,16 +544,23 @@ parse_url(Host,
     parse_url(Host, Tl, T, Value, CompiledPaths).
 
 
+-doc "As `render_status_page/3` with no data.".
 -spec render_status_page(StatusCode :: integer(), Req :: cowboy_req:req()) ->
                                 {ok, Req0 :: cowboy_req:req(), Env :: map()}.
 render_status_page(StatusCode, Req) ->
     render_status_page(StatusCode, #{}, Req).
 
+-doc "As `render_status_page/5` for any host, with an empty middleware environment, so the default routing table is used.".
 -spec render_status_page(StatusCode :: integer(), Data :: map(), Req :: cowboy_req:req()) ->
                                 {ok, Req0 :: cowboy_req:req(), Env :: map()}.
 render_status_page(StatusCode, Data, Req) ->
     render_status_page('_', StatusCode, Data, Req, #{}).
 
+-doc """
+Prepares the request and middleware environment to render the page for `StatusCode`.
+
+If the routing table of the listener in `Env` has a route for the status code, its controller is selected and the request gets that route's bindings and `extra_state`. Otherwise `nova_error_controller` renders it. `Data` is passed to the controller under `data` in `controller_data`, and `resp_status_code` is set on the request. Nothing is sent; the returned request and environment go on through the middleware chain.
+""".
 -spec render_status_page(Host :: binary() | atom(),
                          StatusCode :: integer(),
                          Data :: map(),
@@ -716,6 +740,7 @@ concat_strings(Path1, Path2) when is_list(Path1), is_list(Path2) ->
 %% ============================
 %% Callbacks for nova_router
 %% ===========================
+-doc "Nova's own routes: the default 404 and 500 pages, served by `nova_error_controller`.".
 -spec routes(Env :: atom()) -> [map()].
 routes(_) ->
  [#{

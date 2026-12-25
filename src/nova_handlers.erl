@@ -4,23 +4,32 @@
 %%%-------------------------------------------------------------------
 -module(nova_handlers).
 -moduledoc """
-This module is responsible for all the different return types a controller have. *Nova* is constructed in such way that it's really easy to extend it by using *handlers*. A handler is basically a module consisting of a function of arity 4. We will show an example of this.
+Registry of the handlers that turn a controller's return value into a response.
 
-If you implement the following module:
+When a controller returns a tuple, Nova looks up the handler registered under the tuple's first element and calls it as `Handler(Return, Callback, Req)`: the whole return value, the controller fun that produced it, and the Cowboy request. Plugins that stop a request with a controller-style return go through the same lookup. Nova registers handlers for `json`, `ok`, `view`, `status`, `redirect`, `sendfile` and `ws` when this server starts.
 
-\-module(my_handler). -export(\[init/0, handle_console]).
+A custom handler is a function of arity 3:
 
-init() -> nova_handlers:register_handler(console, \{my_handler, handle_console\}).
+```erlang
+%% my_handler.erl
+-export([init/0, handle_console/3]).
 
-handle_console(\{console, Format, Args\}, \{Module, Function\}, State) -> io:format("~n=====================~n", []). io:format("~p:~p was called.~n", []), io:format("State: ~p~n", \[State]), io:format(Format, Args), io:format("~n=====================~n", []), \{ok, 200, #\{\}, EmptyBinary\}.
+init() ->
+    nova_handlers:register_handler(console, fun my_handler:handle_console/3).
 
-The init/0 should be invoked from your applications *supervisor* and will register the module my_handler as handler of the return type \{console, Format, Args\}. This means that you can return this tuple in a controller which invokes my_handler:handle_console/4.
+handle_console({console, Format, Args}, Callback, Req) ->
+    {module, Module} = erlang:fun_info(Callback, module),
+    {name, Function} = erlang:fun_info(Callback, name),
+    io:format("~p:~p returned console output~n", [Module, Function]),
+    io:format(Format, Args),
+    {ok, cowboy_req:set_resp_body(<<"ok">>, Req#{resp_status_code => 200})}.
+```
 
-__A handler can return two different types__
+Call `init/0` from your application, for example its supervisor, before requests arrive. A controller can then return `{console, Format, Args}` and Nova calls `my_handler:handle_console/3`.
 
-\{ok, StatusCode, Headers, Body\} - This will return a proper reply to the requester.
+A handler must return `{ok, Req}`. Nova replies with the status in the request's `resp_status_code` (200 if unset) and whatever headers and body the handler set on `Req`. Any other return is treated as a crash, which for a controller return renders a 500 page.
 
-\{error, Reason\} - This will render a 500 page to the user.
+The `ws` handler is the exception: it takes two arguments, the controller's return and the websocket state, and returns what Cowboy expects from a websocket callback.
 """.
 
 -behaviour(gen_server).
@@ -50,12 +59,14 @@ __A handler can return two different types__
 
 -define(HANDLERS_TABLE, nova_handlers_table).
 
+-doc "Declared return type of a handler fun. Nova itself only accepts `{ok, Req}` from a handler; see the module documentation.".
 -type handler_return() :: {ok, State2 :: nova:state()} |
                           {Module :: atom(), State :: nova:state()} |
                           {error, Reason :: any()}.
 
 -export_type([handler_return/0]).
 
+-doc "A registered handler: a `{Module, Function}` pair or a fun.".
 -type handler_callback() :: {Module :: atom(), Function :: atom()} |
                             fun((...) -> handler_return()).
 
@@ -79,7 +90,11 @@ start_link() ->
 
 
 %%--------------------------------------------------------------------
--doc "Registers a new handler. This can then be used in a nova controller by returning a tuple where the first element is the name of the handler.".
+-doc """
+Registers a new handler. This can then be used in a nova controller by returning a tuple where the first element is the name of the handler.
+
+Registration is asynchronous and always returns `ok`. If a handler is already registered under `Handle` the existing one is kept and an error is logged. A fun is stored as given; a `{Module, Function}` pair is stored as `fun Module:Function/3`.
+""".
 -spec register_handler(Handle :: atom(), Callback :: handler_callback()) ->
                               ok | {error, Reason :: atom()}.
 register_handler(Handle, Callback) ->

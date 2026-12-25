@@ -40,11 +40,13 @@ Matching is deterministic: at each depth a literal segment is tried first, then 
 
 -define(ROOT, <<"/">>).
 
+-doc "A routing table. Build it with `new/0,1`, `insert/4,5,6` or `from_list/1,2` and introspect it with `routes/1`.".
 -opaque trie() :: #{
                     options := options(),
                     hosts   := #{host_key() => trie_node()}
                    }.
 
+-doc "A node of the trie: the subtree for one path segment.".
 -opaque trie_node() :: #{
                          children := #{child_key() => trie_node()},
                          terminal := #{comparator() => payload()}
@@ -56,33 +58,38 @@ Matching is deterministic: at each depth a literal segment is tried first, then 
                      atom()       => term()
                     }.
 
+-doc "A parsed path segment: a literal, a binding, the `[...]` catch-all (`'...'`) or a status code.".
 -type child_key() :: binary() | {binding, binary()} | '...' | integer().
 
+-doc "A stored host: a binary, or `'_'` for any host.".
 -type host_key() :: '_' | binary().
+-doc "A host as accepted by the API. Strings and atoms are converted to binaries.".
 -type host_in()  :: '_' | binary() | list() | atom().
 
-%% A path is either a URL or an HTTP status code.
+-doc "A URL path or an HTTP status code. A lookup path may also be a list of already-split segments.".
 -type path() :: binary() | list() | integer().
 
-%% Stored comparator: '_' matches any, otherwise an uppercase method binary.
+-doc "A stored comparator: `'_'` matches any method, otherwise an uppercase method binary.".
 -type comparator()    :: '_' | binary().
+-doc "A comparator as accepted by the API. Atoms, strings and binaries are uppercased.".
 -type comparator_in() :: comparator() | atom() | list().
 
+-doc "The value stored for a route. Opaque to the trie.".
 -type payload()  :: term().
+-doc "Values bound by `:name` segments of the matched route, keyed by name.".
 -type bindings() :: #{binary() => binary()}.
 
-%% The canonical unit the trie can be rebuilt from. Note that the host form
-%% is unambiguous: a route is always a 4-tuple unless per-insert options are
-%% supplied, in which case it is a 5-tuple.
+-doc "A route as accepted by `from_list/1,2`: without a host (any host), with a host, or with a host and per-route insert options.".
 -type route() ::
         {path(), comparator_in(), payload()} |
         {host_in(), path(), comparator_in(), payload()} |
         {host_in(), path(), comparator_in(), payload(), map()}.
 
-%% A normalized route returned by routes/1 and passed to foldl/2 callbacks.
+-doc "A normalised route, as returned by `routes/1` and passed to the `foldl/2` callback.".
 -type route_out() ::
         {host_key(), binary() | integer(), comparator(), payload()}.
 
+-doc "Describes why a strict-mode insert was refused: the reason, where in the path it happened, the clashing segments and the route it clashes with.".
 -type conflict() :: #{
                       reason           := atom(),
                       at               := [child_key()],
@@ -100,6 +107,7 @@ Matching is deterministic: at each depth a literal segment is tried first, then 
 %% API
 %%====================================================================
 
+-doc "Creates an empty, non-strict trie that keeps the first of two duplicate routes.".
 -spec new() -> trie().
 new() ->
     new(#{}).
@@ -121,11 +129,13 @@ Returns `{error, conflict, Conflict}` when the trie is in strict mode and the ro
 insert(Path, Comparator, Payload, Trie) ->
     insert('_', Path, Comparator, Payload, Trie, #{}).
 
+-doc "As `insert/4`, for routes on `Host`. `'_'` means any host.".
 -spec insert(host_in(), path(), comparator_in(), payload(), trie()) ->
           {ok, trie()} | {error, conflict, conflict()}.
 insert(HostIn, Path, Comparator, Payload, Trie) ->
     insert(HostIn, Path, Comparator, Payload, Trie, #{}).
 
+-doc "As `insert/5`, with options that override the trie's own (`strict`, `on_duplicate`) for this insert only.".
 -spec insert(host_in(), path(), comparator_in(), payload(), trie(), map()) ->
           {ok, trie()} | {error, conflict, conflict()}.
 insert(HostIn, Path, ComparatorIn, Payload, Trie = #{options := RootOpts, hosts := Hosts}, Opts) ->
@@ -174,10 +184,12 @@ find(HostIn, Path, ComparatorIn, Trie) ->
             end
     end.
 
+-doc "Whether `Path` on `Host` matches a route registered for any method (`'_'`). A path that only has method-specific routes is not a member.".
 -spec member(host_in(), path(), trie()) -> boolean().
 member(HostIn, Path, Trie) ->
     member(HostIn, Path, '_', Trie).
 
+-doc "Whether `find/4` would return a match for these arguments.".
 -spec member(host_in(), path(), comparator_in(), trie()) -> boolean().
 member(HostIn, Path, Comparator, Trie) ->
     case find(HostIn, Path, Comparator, Trie) of
@@ -198,10 +210,12 @@ routes(#{hosts := Hosts}) ->
 to_list(Trie) ->
     [render_route(Comparator, Path) || {_Host, Path, Comparator, _Payload} <- routes(Trie)].
 
+-doc "Builds a trie with default options from a list of routes, inserted in order. In strict mode the first conflict is returned.".
 -spec from_list([route()]) -> {ok, trie()} | {error, conflict, conflict()}.
 from_list(Routes) ->
     from_list(Routes, #{}).
 
+-doc "As `from_list/1`, with the trie options taken by `new/1`.".
 -spec from_list([route()], map()) -> {ok, trie()} | {error, conflict, conflict()}.
 from_list(Routes, RootOpts) when is_list(Routes), is_map(RootOpts) ->
     insert_routes(Routes, new(RootOpts)).

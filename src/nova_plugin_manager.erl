@@ -73,6 +73,7 @@ add_plugin(Callback) when is_function(Callback) ->
     Module = proplists:get_value(module, Info),
     add_plugin(Module).
 
+-doc "Registers `Module` under the given name and version, calling its `init/0` if it exports one. Does nothing if the module is already registered. Registration is asynchronous.".
 -spec add_plugin(Module :: atom(), Name :: binary(), Version :: binary()) ->
           ok | {error, Reason :: term()}.
 add_plugin(Module, Name, Version) ->

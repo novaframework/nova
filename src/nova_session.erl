@@ -15,14 +15,14 @@
 %%% Callbacks
 %%%===================================================================
 
-%% Get a value from a given session_id
+-doc "Returns the value stored under `Key` in the session `SessionId`.".
 -callback get_value(SessionId, Key) ->
     {ok, Value :: any()} |
     {error, Reason :: atom()}
         when SessionId :: binary(),
              Key :: binary().
 
-%% Set a value
+-doc "Stores `Value` under `Key` in the session `SessionId`.".
 -callback set_value(SessionId, Key, Value) ->
     ok |
     {error, Reason :: atom()}
@@ -30,20 +30,20 @@
              Key :: binary(),
              Value :: binary().
 
-%% Deletes a whole session
+-doc "Deletes the whole session `SessionId`.".
 -callback delete_value(SessionId) ->
     ok |
     {error, Reason :: atom()}
         when SessionId :: binary().
 
-%% Deletes a specific key of a session
+-doc "Deletes `Key` from the session `SessionId`.".
 -callback delete_value(SessionId, Key) ->
     ok |
     {error, Reason :: atom()}
         when SessionId :: binary(),
              Key :: binary().
 
-%% Start a server process for session backend, if necessary
+-doc "Starts a process for the backend. If the backend exports it, Nova starts it under its own supervisor.".
 -callback start_link() ->
     {ok, Pid :: pid()} |
     {error, Error :: {already_started, pid()}} |
@@ -55,6 +55,11 @@
 %%%===================================================================
 %%% Public functions
 %%%===================================================================
+-doc """
+Returns the value stored under `Key` in the request's session, using the backend configured as `session_manager` (`nova_session_ets` by default).
+
+The session id is the one Nova assigned to the request or, failing that, the `session_id` cookie. Returns `{error, not_found}` when the request has neither. Throws `{nova_session, unsupported_session_used}` when `use_sessions` is `false`.
+""".
 -spec get(Req :: cowboy_req:req(), Key :: binary()) ->
           {ok, Value :: binary()} | {error, Reason :: atom()} | no_return().
 get(Req, Key) ->
@@ -66,6 +71,7 @@ get(Req, Key) ->
             {error, not_found}
     end.
 
+-doc "Stores `Value` under `Key` in the request's session. Returns `{error, session_id_not_set}` when the request has no session id. Throws as `get/2` when `use_sessions` is `false`.".
 -spec set(Req :: cowboy_req:req(), Key :: binary(), Value :: binary()) ->
           ok | {error, Reason :: atom()} | no_return().
 set(Req, Key, Value) ->
@@ -77,6 +83,7 @@ set(Req, Key, Value) ->
             {error, session_id_not_set}
     end.
 
+-doc "Deletes the request's session from the backend and expires the `session_id` cookie on the response. Returns the request unchanged when it has no session id. The backend's result is not checked. Throws as `get/2` when `use_sessions` is `false`.".
 -spec delete(Req :: cowboy_req:req()) -> {ok, Req :: cowboy_req:req()} |
           {error, Reason :: atom()}.
 delete(Req) ->
@@ -92,6 +99,7 @@ delete(Req) ->
             {ok, Req}
     end.
 
+-doc "Deletes `Key` from the request's session. Returns the request unchanged; the backend's result is not checked. Throws as `get/2` when `use_sessions` is `false`.".
 -spec delete(Req :: cowboy_req:req(), Key :: binary()) -> {ok, Req :: cowboy_req:req()} |
           {error, Reason :: atom()} | no_return().
 delete(Req, Key) ->
@@ -132,6 +140,8 @@ get_session_id(Req) ->
             throw({nova_session, unsupported_session_used})
     end.
 
+-doc "Generates a session id: 32 bytes from `rand`, base64-encoded.".
+-spec generate_session_id() -> {ok, SessionId :: binary()}.
 generate_session_id() ->
     SessionId = << <<(rand:uniform(255)):8/unsigned-integer>> || _ <- lists:seq(0, 31) >>,
     {ok, base64:encode(SessionId)}.
