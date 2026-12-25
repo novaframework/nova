@@ -30,10 +30,8 @@ game_loop(Player, ExpectedMessage, Smash) -> receive ExpectedMessage -> io:forma
 
 -export_type([channel/0]).
 
+-doc "A pubsub channel. Backed by `pg`, so any atom or binary works; binaries are useful for dynamic, per-entity channels (for example per tenant) without growing the atom table.".
 -type channel() :: atom() | binary().
-%% A pubsub channel. Backed by `pg', so any atom or binary works; binaries
-%% are useful for dynamic, per-entity channels (e.g. per-tenant) without
-%% growing the atom table.
 
 -define(SCOPE, nova_scope).
 

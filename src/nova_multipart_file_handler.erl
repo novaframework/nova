@@ -1,7 +1,7 @@
 %%%-------------------------------------------------------------------
 -module(nova_multipart_file_handler).
 -moduledoc """
-`nova_multipart_handler` that streams a file part to disk under a random name in `InitArgs``dir`. The client filename is never used in the path. The part is written as `<name>.part` and renamed on handle_end/1, so a file at its final name is always complete. Sweep `dir` for stale `*.part` files left by a process crash.
+`nova_multipart_handler` that streams a file part to disk under a random name in the `dir` given in `InitArgs`. The client filename is never used in the path. The part is written as `<name>.part` and renamed on handle_end/1, so a file at its final name is always complete. Sweep `dir` for stale `*.part` files left by a process crash.
 
 Only a client extension listed in `extensions` is kept on the stored name, lowercased. It is an allowlist because `dir` may be served by a web server, where a stored `.html` or `.svg` is stored XSS. Anything else is dropped, not rejected: the extension is client controlled and says nothing about the bytes.
 
@@ -11,11 +11,13 @@ Result: `#{path => Path}`.
 
 -export([init/2, handle_data/2, handle_end/1, handle_abort/2]).
 
+-doc "`dir` is the directory to write to and must exist. `extensions` is the allowlist of lowercase extensions, without the dot, that are kept on the stored name; it defaults to `[]`, which keeps none.".
 -type init_args() :: #{dir := file:filename_all(),
                        extensions => [binary()]}.
 
 -export_type([init_args/0]).
 
+-doc "Opens `<name>.part` in `dir` for exclusive writing. Returns the error from `file:open/2` if that fails.".
 -spec init(nova_multipart_handler:part_info(), InitArgs :: init_args()) ->
           {ok, HandlerState :: map()} | {error, Reason :: term()}.
 init(#{filename := Filename}, #{dir := Dir} = InitArgs) ->
@@ -30,6 +32,7 @@ init(#{filename := Filename}, #{dir := Dir} = InitArgs) ->
             Error
     end.
 
+-doc "Appends `Data` to the `.part` file.".
 -spec handle_data(Data :: binary(), HandlerState :: map()) ->
           {ok, NewHandlerState :: map()} | {error, Reason :: term()}.
 handle_data(Data, #{fd := Fd} = State) ->
@@ -38,6 +41,7 @@ handle_data(Data, #{fd := Fd} = State) ->
         {error, _} = Error -> Error
     end.
 
+-doc "Closes the file and renames it to its final name, returning `#{path => Path}`. On failure the `.part` file is deleted and the error returned.".
 -spec handle_end(HandlerState :: map()) ->
           {ok, #{path := file:filename_all()}} | {error, Reason :: term()}.
 handle_end(#{fd := Fd, tmp_path := TmpPath, final_path := FinalPath}) ->
@@ -55,6 +59,7 @@ handle_end(#{fd := Fd, tmp_path := TmpPath, final_path := FinalPath}) ->
             Error
     end.
 
+-doc "Closes and deletes the `.part` file.".
 -spec handle_abort(Reason :: term(), HandlerState :: map()) -> ok.
 handle_abort(_Reason, #{fd := Fd, tmp_path := TmpPath}) ->
     _ = file:close(Fd),

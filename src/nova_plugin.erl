@@ -16,9 +16,11 @@ A plugin can return either \{ok, NewState\}, \{break, NewState\}, \{stop, NewSta
 \{error, Reason\} will stop the execution and call the nova_error plugin, resulting in a 500 response back to the user. If debug mode is enabled the reason will be returned in the 500-response.
 """.
 
+-doc "The phase a plugin runs in: before or after the controller.".
 -type request_type() :: pre_request | post_request.
 -export_type([request_type/0, reply/0]).
 
+-doc "A response a plugin can return to answer the request itself. The status defaults to 200 and the headers to none.".
 -type reply() :: {reply, Body :: binary()} |
                  {reply, Status :: integer(), Body :: binary()} |
                  {reply, Status :: integer(), Headers :: [{binary(), binary()}], Body :: binary()}.

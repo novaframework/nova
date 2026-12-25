@@ -12,6 +12,16 @@
          system_time_to_iso8601_nano/1]).
 
 %%%_* Types ============================================================
+-doc """
+Formatter configuration, given as the `config` of a logger handler's formatter.
+
+* `new_line`: append a line terminator to every event. Defaults to `false`.
+* `new_line_type`: the terminator: `nl` or `unix` (`\n`, the default), `crlf` or `windows` (`\r\n`), `cr` or `macos9` (`\r`).
+* `key_mapping`: rename keys in the output, applied after metadata is merged in.
+* `format_funs`: a fun per key, applied to that key's value after `key_mapping`.
+
+`meta_with` (a list of metadata keys to keep) and `meta_without` (keys to drop, default `[report_cb]`) are also read, although the type does not list them.
+""".
 -type config() :: #{
     new_line => boolean(),
     new_line_type => nl | crlf | cr | unix | windows | macos9,
@@ -27,6 +37,11 @@
 
 %%%_* Code =============================================================
 %%%_ * API -------------------------------------------------------------
+-doc """
+Formats a log event as a single line of JSON, as the logger formatter callback.
+
+The event's report (a map or key-value list), string, or format and arguments become a JSON object together with the event's metadata and `level`; a string or formatted message is put under `text`. Values that JSON cannot represent, such as pids and tuples, are rendered as strings. Encoding uses the module in Nova's `json_lib` environment key, `thoas` by default.
+""".
 -spec format(logger:log_event(), config()) -> unicode:chardata().
 format(
     #{msg := {report, #{format := Format, args := Args, label := {error_logger, _}}}} = Map, Config
@@ -46,11 +61,12 @@ format(Map = #{msg := {string, String}}, Config) ->
 format(Map = #{msg := {Format, Terms}}, Config) ->
     format(Map#{msg := {string, io_lib:format(Format, Terms)}}, Config).
 
-%%% Useful for converting logger:timestamp() to a readable timestamp.
+-doc "Converts a system time in microseconds, such as a `logger:timestamp()`, to an RFC 3339 timestamp in UTC.".
 -spec system_time_to_iso8601(integer()) -> binary().
 system_time_to_iso8601(Epoch) ->
     system_time_to_iso8601(Epoch, microsecond).
 
+-doc "Converts a system time in microseconds to an RFC 3339 timestamp in UTC with nanosecond precision.".
 -spec system_time_to_iso8601_nano(integer()) -> binary().
 system_time_to_iso8601_nano(Epoch) ->
     system_time_to_iso8601(1000 * Epoch, nanosecond).

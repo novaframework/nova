@@ -24,6 +24,7 @@ Multipart fields win over `params` set by an earlier plugin, and a repeated fiel
 -define(CHUNK_PERIOD, 15000).
 -define(LABEL_MAX_LEN, 64).
 
+-doc "Pre-request callback. Reads a multipart body as described in the module documentation. Answers 400, 408, 413 or 500 itself and stops the chain when the body is malformed, too slow or over a limit, or when the handler rejects a part or fails, and 500 when the `handler` option is missing.".
 -spec pre_request(Req :: cowboy_req:req(), Env :: any(), Options :: map(), State :: any()) ->
           {ok, Req0 :: cowboy_req:req(), NewState :: any()} |
           {stop, Req0 :: cowboy_req:req(), NewState :: any()}.
@@ -50,11 +51,13 @@ pre_request(Req, _Env, Options, State) ->
                  options => Options}),
     {stop, cowboy_req:reply(500, Req), State}.
 
+-doc "Post-request callback. Does nothing.".
 -spec post_request(Req :: cowboy_req:req(), Env :: any(), Options :: map(), State :: any()) ->
           {ok, Req0 :: cowboy_req:req(), NewState :: any()}.
 post_request(Req, _Env, _Options, State) ->
     {ok, Req, State}.
 
+-doc "Plugin information, including the options the plugin reads and their defaults.".
 -spec plugin_info() -> #{title := binary(),
                          version := binary(),
                          url := binary(),

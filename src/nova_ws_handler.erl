@@ -13,6 +13,7 @@
 
 -include_lib("kernel/include/logger.hrl").
 
+-doc "State of a websocket connection: the controller's data, the controller module, and Nova's own keys such as the route's plugins.".
 -type nova_ws_state() :: #{controller_data := map(),
                            mod := atom(),
                            _ := _}.
@@ -22,6 +23,7 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Public functions      %%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%
+-doc false.
 init(Req = #{method := _Method, plugins := Plugins}, State = #{module := Module}) ->
     %% Call the http-handler in order to correctly handle potential plugins for the http-request
     ControllerData = maps:get(controller_data, State, #{}),
@@ -40,6 +42,7 @@ upgrade_ws(Module, Req, State, ControllerData) ->
             nova_router:render_status_page(500, Req)
     end.
 
+-doc false.
 websocket_init(State = #{mod := Mod}) ->
     %% Inject the websocket process into the state
     ControllerData = maps:get(controller_data, State, #{}),
@@ -52,12 +55,15 @@ websocket_init(State = #{mod := Mod}) ->
             {ok, NewState}
     end.
 
+-doc false.
 websocket_handle(Frame, State = #{mod := Mod}) ->
     handle_ws(Mod, websocket_handle, [Frame], State).
 
+-doc false.
 websocket_info(Msg, State = #{mod := Mod}) ->
     handle_ws(Mod, websocket_info, [Msg], State).
 
+-doc false.
 terminate(Reason, PartialReq, State = #{controller_data := ControllerData, mod := Mod, plugins := Plugins}) ->
     case erlang:function_exported(Mod, terminate, 3) of
         true ->
