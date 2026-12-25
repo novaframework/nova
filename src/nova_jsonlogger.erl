@@ -19,14 +19,16 @@ Formatter configuration, given as the `config` of a logger handler's formatter.
 * `new_line_type`: the terminator: `nl` or `unix` (`\n`, the default), `crlf` or `windows` (`\r\n`), `cr` or `macos9` (`\r`).
 * `key_mapping`: rename keys in the output, applied after metadata is merged in.
 * `format_funs`: a fun per key, applied to that key's value after `key_mapping`.
-
-`meta_with` (a list of metadata keys to keep) and `meta_without` (keys to drop, default `[report_cb]`) are also read, although the type does not list them.
+* `meta_without`: metadata keys to drop. Defaults to `[report_cb]`.
+* `meta_with`: if set, only these metadata keys are kept, after `meta_without` is applied.
 """.
 -type config() :: #{
     new_line => boolean(),
     new_line_type => nl | crlf | cr | unix | windows | macos9,
     key_mapping => #{atom() => atom()},
-    format_funs => #{atom() => fun((_) -> _)}
+    format_funs => #{atom() => fun((_) -> _)},
+    meta_with => [atom()],
+    meta_without => [atom()]
 }.
 
 -export_type([config/0]).
