@@ -140,8 +140,7 @@ get_session_id(Req) ->
             throw({nova_session, unsupported_session_used})
     end.
 
--doc "Generates a session id: 32 bytes from `rand`, base64-encoded.".
+-doc "Generates a session id: 32 bytes from `crypto:strong_rand_bytes/1`, base64-encoded.".
 -spec generate_session_id() -> {ok, SessionId :: binary()}.
 generate_session_id() ->
-    SessionId = << <<(rand:uniform(255)):8/unsigned-integer>> || _ <- lists:seq(0, 31) >>,
-    {ok, base64:encode(SessionId)}.
+    {ok, base64:encode(crypto:strong_rand_bytes(32))}.

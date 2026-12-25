@@ -187,3 +187,8 @@ generate_session_id_format() ->
     ?assertEqual(32, byte_size(Decoded)),
     {ok, Id2} = nova_session:generate_session_id(),
     ?assertNotEqual(Id, Id2).
+
+session_id_zero_byte_test() ->
+    Bytes = << <<(base64:decode(Id))/binary>> || _ <- lists:seq(1, 256),
+                                                {ok, Id} <- [nova_session:generate_session_id()] >>,
+    ?assertNotEqual(nomatch, binary:match(Bytes, <<0>>)).
