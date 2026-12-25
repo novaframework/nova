@@ -35,6 +35,8 @@
          auth_data_reaches_controller/1,
          pre_and_post_request_plugins_run/1,
          plugin_stop_with_json/1,
+         plugin_break_redirect_skips_controller/1,
+         plugin_break_reply_skips_controller/1,
          custom_not_found/1,
          controller_crash_is_a_500/1,
          websocket_echo/1,
@@ -86,7 +88,9 @@ groups() ->
                             ]},
      {plugins, [], [
                     pre_and_post_request_plugins_run,
-                    plugin_stop_with_json
+                    plugin_stop_with_json,
+                    plugin_break_redirect_skips_controller,
+                    plugin_break_reply_skips_controller
                    ]},
      {errors, [parallel], [
                            custom_not_found,
@@ -265,6 +269,18 @@ plugin_stop_with_json(Config) ->
 
     ?assertEqual(PreBefore + 1, counters:get(Counters, 1)),
     ?assertEqual(PostBefore, counters:get(Counters, 2)).
+
+%% {break, ...} is a deprecated alias of stop. nova_oidcc answers anonymous
+%% users with {break, {redirect, Url}, ...}, so letting the request through
+%% to the controller would bypass authentication.
+plugin_break_redirect_skips_controller(Config) ->
+    {302, Headers, Body} = get(Config, "/plugin-break-redirect"),
+    ?assertEqual(<<"/login">>, header(<<"location">>, Headers)),
+    ?assertNotEqual(<<"index">>, Body).
+
+plugin_break_reply_skips_controller(Config) ->
+    {403, _Headers, Body} = get(Config, "/plugin-break-reply"),
+    ?assertEqual(<<"forbidden">>, Body).
 
 %%====================================================================
 %% Errors

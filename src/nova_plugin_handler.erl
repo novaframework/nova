@@ -36,6 +36,19 @@ run_plugins([{Callback, Options}|Tl], CallbackType, Req, Env) when is_function(C
         end,
 
     try Callback(Req, Env, Options, State) of
+        {break, Req0, _} = Break ->
+            deprecated_break(Callback),
+            set_state(Callback, Break),
+            {stop, Req0};
+        {break, Reply, Req0, _} = Break ->
+            deprecated_break(Callback),
+            set_state(Callback, Break),
+            Req1 = stop_reply(Reply, Callback, CallbackType, Req0),
+            {stop, nova_handler:reply(Req1)};
+        {error, Reason} ->
+            {module, Plugin} = erlang:fun_info(Callback, module),
+            ?LOG_ERROR(#{msg => ~"Plugin returned an error", plugin => Plugin, reason => Reason}),
+            plugin_failed(Req#{crash_info => #{class => error, reason => Reason}}, CallbackType, Env);
         Result ->
             set_state(Callback, Result),
             case Result of
@@ -44,11 +57,6 @@ run_plugins([{Callback, Options}|Tl], CallbackType, Req, Env) when is_function(C
                 {ok, Reply, Req0, _State0} ->
                     Req1 = handle_reply(Reply, Req0),
                     run_plugins(Tl, CallbackType, Req1, Env);
-                {break, Req0, _State0} ->
-                    {ok, Req0};
-                {break, Reply, Req0, _State0} ->
-                    Req1 = handle_reply(Reply, Req0),
-                    {ok, Req1};
                 {stop, Req0, _State0} ->
                     {stop, Req0};
                 {stop, Reply, Req0, _State0} ->
@@ -61,9 +69,24 @@ run_plugins([{Callback, Options}|Tl], CallbackType, Req, Env) when is_function(C
             Req0 = Req#{crash_info => #{class => Class,
                                         reason => Reason,
                                         stacktrace => Stacktrace}},
-            {ok, Req1, Env1} = nova_router:render_status_page('_', 500, #{}, Req0, Env),
-            {ok, Req1, Env1#{plugin_state => CallbackType}}
+            plugin_failed(Req0, CallbackType, Env)
     end.
+
+deprecated_break(Callback) ->
+    {module, Plugin} = erlang:fun_info(Callback, module),
+    Key = {?MODULE, break_warned, Plugin},
+    case persistent_term:get(Key, false) of
+        true ->
+            ok;
+        false ->
+            persistent_term:put(Key, true),
+            ?LOG_WARNING(#{msg => ~"Plugin returned break, which is deprecated and behaves like stop. Return stop instead",
+                           plugin => Plugin})
+    end.
+
+plugin_failed(Req, CallbackType, Env) ->
+    {ok, Req0, Env0} = nova_router:render_status_page('_', 500, #{}, Req, Env),
+    {ok, Req0, Env0#{plugin_state => CallbackType}}.
 
 handle_reply({reply, Body}, Req) ->
     handle_reply({reply, 200, #{}, Body}, Req);

@@ -108,7 +108,7 @@ pre_plugin_ok_reply_test_() ->
     end}.
 
 %%====================================================================
-%% Pre plugin returns {break, Req, State} -> stops chain
+%% Pre plugin returns {break, Req, State} -> stops like stop
 %%====================================================================
 
 pre_plugin_break_test_() ->
@@ -117,12 +117,12 @@ pre_plugin_break_test_() ->
             {break, R#{broke => true}, #{}}
         end,
         Req = req([{pre_request, [plugin(P)]}]),
-        {ok, Req1} = nova_plugin_handler:execute(Req, env()),
+        {stop, Req1} = nova_plugin_handler:execute(Req, env()),
         ?assertEqual(true, maps:get(broke, Req1))
     end}.
 
 %%====================================================================
-%% Pre plugin returns {break, Reply, Req, State} -> handles reply, stops
+%% Pre plugin returns {break, Reply, Req, State} -> sends the reply, stops
 %%====================================================================
 
 pre_plugin_break_reply_test_() ->
@@ -131,7 +131,7 @@ pre_plugin_break_reply_test_() ->
             {break, {reply, 403, <<"forbidden">>}, R, #{}}
         end,
         Req = req([{pre_request, [plugin(P)]}]),
-        {ok, Req1} = nova_plugin_handler:execute(Req, env()),
+        {stop, Req1} = nova_plugin_handler:execute(Req, env()),
         ?assertEqual(403, maps:get(resp_status_code, Req1)),
         ?assertEqual(<<"forbidden">>, maps:get(resp_body, Req1))
     end}.
@@ -198,6 +198,17 @@ plugin_crash_test_() ->
         ?assertEqual(pre_request, maps:get(plugin_state, Env1))
     end}.
 
+plugin_error_test_() ->
+    {setup, ?SETUP, ?CLEANUP, fun() ->
+        P = fun(_R, _Env, _Opts, _State) -> {error, oops} end,
+        Req = req([{pre_request, [plugin(P)]}]),
+        {ok, Req1, Env1} = nova_plugin_handler:execute(Req, env()),
+        ?assertEqual(500, maps:get(resp_status_code, Req1)),
+        ?assertEqual(#{class => error, reason => oops}, maps:get(crash_info, Req1)),
+        ?assertEqual(500, element(2, nova_error_controller:server_error(Req1))),
+        ?assertEqual(pre_request, maps:get(plugin_state, Env1))
+    end}.
+
 %%====================================================================
 %% Multiple plugins chain in order
 %%====================================================================
@@ -237,7 +248,7 @@ break_stops_chain_test_() ->
             {ok, R#{p3 => true}, #{}}
         end,
         Req = req([{pre_request, [plugin(P1), plugin(P2), plugin(P3)]}]),
-        {ok, Req1} = nova_plugin_handler:execute(Req, env()),
+        {stop, Req1} = nova_plugin_handler:execute(Req, env()),
         ?assertEqual(true, maps:get(p1, Req1)),
         ?assertEqual(true, maps:get(p2, Req1)),
         ?assertNot(maps:is_key(p3, Req1))

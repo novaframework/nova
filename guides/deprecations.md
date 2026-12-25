@@ -25,6 +25,11 @@ of `{Module, Function}` in Nova.
 
 ### Behaviour changes to be aware of
 
+- **A plugin `break` is a deprecated alias of `stop`.** `{break, Req, State}`
+  and `{break, Reply, Req, State}` now end the request exactly like the `stop`
+  forms, and Nova logs a warning the first time each plugin module returns one.
+  Previously a break crashed the request with a 500. Return `stop` instead.
+
 - **Route matching backtracks.** A request is now matched against every route
   that could serve it, so `/a/:x/c` matches `/a/b/c` even when a `/a/b/d` route
   exists. Previously matching committed to the first sibling it found and gave
