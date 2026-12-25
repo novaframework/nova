@@ -198,6 +198,16 @@ plugin_crash_test_() ->
         ?assertEqual(pre_request, maps:get(plugin_state, Env1))
     end}.
 
+plugin_error_test_() ->
+    {setup, ?SETUP, ?CLEANUP, fun() ->
+        P = fun(_R, _Env, _Opts, _State) -> {error, oops} end,
+        Req = req([{pre_request, [plugin(P)]}]),
+        {ok, Req1, Env1} = nova_plugin_handler:execute(Req, env()),
+        ?assertEqual(500, maps:get(resp_status_code, Req1)),
+        ?assertEqual(#{reason => oops}, maps:get(crash_info, Req1)),
+        ?assertEqual(pre_request, maps:get(plugin_state, Env1))
+    end}.
+
 %%====================================================================
 %% Multiple plugins chain in order
 %%====================================================================

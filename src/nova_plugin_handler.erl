@@ -36,6 +36,10 @@ run_plugins([{Callback, Options}|Tl], CallbackType, Req, Env) when is_function(C
         end,
 
     try Callback(Req, Env, Options, State) of
+        {error, Reason} ->
+            {module, Plugin} = erlang:fun_info(Callback, module),
+            ?LOG_ERROR(#{msg => ~"Plugin returned an error", plugin => Plugin, reason => Reason}),
+            plugin_failed(Req#{crash_info => #{reason => Reason}}, CallbackType, Env);
         Result ->
             set_state(Callback, Result),
             case Result of
@@ -61,9 +65,12 @@ run_plugins([{Callback, Options}|Tl], CallbackType, Req, Env) when is_function(C
             Req0 = Req#{crash_info => #{class => Class,
                                         reason => Reason,
                                         stacktrace => Stacktrace}},
-            {ok, Req1, Env1} = nova_router:render_status_page('_', 500, #{}, Req0, Env),
-            {ok, Req1, Env1#{plugin_state => CallbackType}}
+            plugin_failed(Req0, CallbackType, Env)
     end.
+
+plugin_failed(Req, CallbackType, Env) ->
+    {ok, Req0, Env0} = nova_router:render_status_page('_', 500, #{}, Req, Env),
+    {ok, Req0, Env0#{plugin_state => CallbackType}}.
 
 handle_reply({reply, Body}, Req) ->
     handle_reply({reply, 200, #{}, Body}, Req);
