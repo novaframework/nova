@@ -32,6 +32,45 @@ jobs:
           ${{runner.os}}-rebar3-${{matrix.otp}}-${{matrix.rebar3}}-
     - name: Compile
       run: rebar3 compile
+  docs:
+    runs-on: ubuntu-24.04
+    name: Documentation
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+    steps:
+    - uses: actions/checkout@v6
+    - uses: erlef/setup-beam@v1
+      with:
+        otp-version: '29.0'
+        rebar3-version: '3.25.0'
+        version-type: strict
+    - name: Cache rebar3 deps and build
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/rebar3
+          _build
+        key: ${{runner.os}}-rebar3-docs-${{hashFiles('rebar.lock')}}
+        restore-keys: |
+          ${{runner.os}}-rebar3-docs-
+    - name: ex_doc, warnings fail
+      run: |
+        set -o pipefail
+        rebar3 ex_doc 2>&1 | tee "$RUNNER_TEMP/ex_doc.log"
+        if grep -q 'warning:' "$RUNNER_TEMP/ex_doc.log"; then
+          echo "::error::rebar3 ex_doc printed warnings (above)."
+          exit 1
+        fi
+    - name: Doc examples
+      env:
+        REBAR_GLOBAL_CONFIG_DIR: ${{runner.temp}}/rebar3-global
+        REBAR_CACHE_DIR: /home/runner/.cache/rebar3
+      run: |
+        mkdir -p "$REBAR_GLOBAL_CONFIG_DIR/.config/rebar3"
+        echo '{plugins, [{proctor, "0.11.4"}]}.' > "$REBAR_GLOBAL_CONFIG_DIR/.config/rebar3/rebar.config"
+        rm -rf "$REBAR_CACHE_DIR/plugins/proctor"
+        rebar3 proctor doctest
   eunit:
     needs: [build]
     runs-on: ubuntu-24.04
