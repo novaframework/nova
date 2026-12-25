@@ -12,7 +12,7 @@ The idea is that a process subscribes to a *topic*. If there's any messages sent
 
 ## Example
 ```erlang
--module(test_module).
+%% test_module.erl
 -export([player1/0,
          player2/0,
          start_game/0]).
