@@ -10,29 +10,29 @@ setup() ->
     persistent_term:put(nova_plugins, []),
     {ok, Pid} = nova_plugin_manager:start_link(),
     %% Set up mock plugin module
-    meck:new(test_plugin, [non_strict, no_link]),
-    meck:expect(test_plugin, plugin_info, fun() ->
+    stunt:new(test_plugin, [non_strict, no_link]),
+    stunt:expect(test_plugin, plugin_info, fun() ->
         #{title => <<"Test Plugin">>, version => <<"1.0.0">>}
     end),
-    meck:expect(test_plugin, init, fun() -> #{initialized => true} end),
-    meck:expect(test_plugin, stop, fun() -> ok end),
+    stunt:expect(test_plugin, init, fun() -> #{initialized => true} end),
+    stunt:expect(test_plugin, stop, fun() -> ok end),
     %% Plugin without init
-    meck:new(test_plugin_no_init, [non_strict, no_link]),
-    meck:expect(test_plugin_no_init, plugin_info, fun() ->
+    stunt:new(test_plugin_no_init, [non_strict, no_link]),
+    stunt:expect(test_plugin_no_init, plugin_info, fun() ->
         #{title => <<"No Init Plugin">>, version => <<"0.1.0">>}
     end),
     %% Plugin with old tuple format for plugin_info
-    meck:new(test_plugin_old, [non_strict, no_link]),
-    meck:expect(test_plugin_old, plugin_info, fun() ->
+    stunt:new(test_plugin_old, [non_strict, no_link]),
+    stunt:expect(test_plugin_old, plugin_info, fun() ->
         {<<"Old Plugin">>, <<"2.0.0">>, <<"Author">>, <<"Desc">>, <<"URL">>}
     end),
     {Prev, Pid}.
 
 cleanup({Prev, Pid}) ->
     gen_server:stop(Pid),
-    meck:unload(test_plugin),
-    meck:unload(test_plugin_no_init),
-    meck:unload(test_plugin_old),
+    stunt:unload(test_plugin),
+    stunt:unload(test_plugin_no_init),
+    stunt:unload(test_plugin_old),
     persistent_term:erase(nova_plugins),
     nova_test_helper:cleanup_nova_env(Prev).
 

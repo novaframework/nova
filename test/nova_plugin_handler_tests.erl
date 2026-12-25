@@ -14,15 +14,15 @@ setup() ->
     {ok, Pid} = nova_plugin_manager:start_link(),
     {ok, HandlersPid} = nova_handlers:start_link(),
     unlink(HandlersPid),
-    meck:new(cowboy_req, [passthrough, no_link]),
-    meck:expect(cowboy_req, reply, fun(Status, Req) ->
+    stunt:new(cowboy_req, [passthrough, no_link]),
+    stunt:expect(cowboy_req, reply, fun(Status, Req) ->
         Req#{resp_status_code => Status}
     end),
-    meck:expect(cowboy_req, set_resp_headers, fun(Headers, Req) ->
+    stunt:expect(cowboy_req, set_resp_headers, fun(Headers, Req) ->
         Existing = maps:get(resp_headers, Req, #{}),
         Req#{resp_headers => maps:merge(Existing, Headers)}
     end),
-    meck:expect(cowboy_req, set_resp_body, fun(Body, Req) ->
+    stunt:expect(cowboy_req, set_resp_body, fun(Body, Req) ->
         Req#{resp_body => Body}
     end),
     {Prev, Pid}.
@@ -30,7 +30,7 @@ setup() ->
 cleanup({Prev, Pid}) ->
     gen_server:stop(Pid),
     gen_server:stop(nova_handlers),
-    meck:unload(cowboy_req),
+    stunt:unload(cowboy_req),
     persistent_term:erase(nova_dispatch),
     persistent_term:erase(nova_plugins),
     persistent_term:erase(nova_use_stacktrace),
@@ -163,7 +163,7 @@ pre_plugin_stop_reply_test_() ->
         {stop, Req1} = nova_plugin_handler:execute(Req, env()),
         ?assertEqual(503, maps:get(resp_status_code, Req1)),
         ?assertEqual(<<"unavailable">>, maps:get(resp_body, Req1)),
-        ?assert(meck:called(cowboy_req, reply, [503, '_']))
+        ?assert(stunt:called(cowboy_req, reply, [503, '_']))
     end}.
 
 %%====================================================================
@@ -328,7 +328,7 @@ stop_reply_default_status_test_() ->
         Req = req([{pre_request, [plugin(P)]}]),
         {stop, Req1} = nova_plugin_handler:execute(Req, env()),
         ?assertEqual(200, maps:get(resp_status_code, Req1)),
-        ?assert(meck:called(cowboy_req, reply, [200, '_']))
+        ?assert(stunt:called(cowboy_req, reply, [200, '_']))
     end}.
 
 %%====================================================================
@@ -344,7 +344,7 @@ stop_json_test_() ->
         {stop, Req1} = nova_plugin_handler:execute(Req, env()),
         ?assertEqual(422, maps:get(resp_status_code, Req1)),
         ?assertEqual(#{<<"errors">> => [<<"bad">>]}, json:decode(iolist_to_binary(maps:get(resp_body, Req1)))),
-        ?assert(meck:called(cowboy_req, reply, [422, '_']))
+        ?assert(stunt:called(cowboy_req, reply, [422, '_']))
     end}.
 
 stop_status_test_() ->

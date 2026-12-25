@@ -18,20 +18,20 @@ setup() ->
     application:set_env(nova, use_sessions, true),
     application:set_env(nova, session_manager, nova_session_ets),
     {ok, Pid} = nova_session_ets:start_link(),
-    meck:new(cowboy_req, [non_strict]),
-    meck:expect(cowboy_req, match_cookies,
+    stunt:new(cowboy_req, [non_strict]),
+    stunt:expect(cowboy_req, match_cookies,
                 fun([{session_id, [], undefined}], Req) ->
                     SId = maps:get(cookie_session_id, Req, undefined),
                     #{session_id => SId}
                 end),
-    meck:expect(cowboy_req, set_resp_cookie,
+    stunt:expect(cowboy_req, set_resp_cookie,
                 fun(Name, Value, Req, Opts) ->
                     Req#{resp_cookie => #{name => Name, value => Value, opts => Opts}}
                 end),
     Pid.
 
 cleanup(Pid) ->
-    meck:unload(cowboy_req),
+    stunt:unload(cowboy_req),
     gen_server:stop(Pid),
     application:unset_env(nova, bootstrap_application),
     application:unset_env(nova, use_sessions),
