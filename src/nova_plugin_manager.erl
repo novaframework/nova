@@ -224,8 +224,13 @@ code_change(_OldVsn, State, _Extra) ->
 %%%===================================================================
 
 stop_plugin(#plugin{module = Module, state = State}) ->
-    case {erlang:function_exported(Module, stop, 1), erlang:function_exported(Module, stop, 0)} of
-        {true, _} -> Module:stop(State);
-        {false, true} -> Module:stop();
-        {false, false} -> ok
+    try
+        case {erlang:function_exported(Module, stop, 1), erlang:function_exported(Module, stop, 0)} of
+            {true, _} -> Module:stop(State);
+            {false, true} -> Module:stop();
+            {false, false} -> ok
+        end
+    catch
+        Class:Reason ->
+            ?LOG_ERROR(#{msg => ~"Plugin stop failed", plugin => Module, class => Class, reason => Reason})
     end.

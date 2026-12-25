@@ -175,3 +175,27 @@ stop_with_state_test() ->
     meck:unload(test_stop_plugin),
     persistent_term:erase(nova_plugins),
     nova_test_helper:cleanup_nova_env(Prev).
+
+stop_crash_test() ->
+    Prev = nova_test_helper:setup_nova_env(),
+    application:set_env(nova, dispatch_backend, persistent_term),
+    persistent_term:put(nova_plugins, []),
+    Info = fun() -> #{title => <<"Stop Plugin">>, version => <<"1.0.0">>} end,
+    meck:new(test_crash_stop_plugin, [non_strict, no_link]),
+    meck:expect(test_crash_stop_plugin, plugin_info, Info),
+    meck:expect(test_crash_stop_plugin, stop, fun(_State) -> error(boom) end),
+    meck:new(test_ok_stop_plugin, [non_strict, no_link]),
+    meck:expect(test_ok_stop_plugin, plugin_info, Info),
+    meck:expect(test_ok_stop_plugin, stop, fun(_State) -> ok end),
+    {ok, Pid} = nova_plugin_manager:start_link(),
+    unlink(Pid),
+    ok = nova_plugin_manager:add_plugin(test_crash_stop_plugin),
+    ok = nova_plugin_manager:add_plugin(test_ok_stop_plugin),
+    _ = sys:get_state(Pid),
+    ok = gen_server:stop(Pid),
+    ?assert(meck:called(test_crash_stop_plugin, stop, '_')),
+    ?assert(meck:called(test_ok_stop_plugin, stop, '_')),
+    meck:unload(test_crash_stop_plugin),
+    meck:unload(test_ok_stop_plugin),
+    persistent_term:erase(nova_plugins),
+    nova_test_helper:cleanup_nova_env(Prev).
