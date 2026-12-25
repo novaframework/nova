@@ -64,13 +64,15 @@ greet(_Req) ->
 
 ## Registering a Handler
 
-Handlers are registered using Nova’s API:
+Handlers are registered using Nova’s API, with a fun of arity 3:
 
 ```erlang
-nova_handlers:register_handler(custom_handler, my_custom_handler).
+nova_handlers:register_handler(console, fun my_console_handler:handle_console/3).
 ```
 
-Once registered, when a controller returns `{custom_handler, Payload}`, Nova will use the specified handler to process the response.
+`{my_console_handler, handle_console}` works too and is stored as the same fun.
+
+Once registered, when a controller returns `{console, Format, Args}`, Nova will use the specified handler to process the response. Any other callback, such as a bare module name, is refused with `{error, invalid_callback}`.
 
 ## Advanced Usage
 

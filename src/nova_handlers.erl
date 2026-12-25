@@ -59,10 +59,10 @@ The `ws` handler is the exception: it takes two arguments, the controller's retu
 
 -define(HANDLERS_TABLE, nova_handlers_table).
 
--doc "Declared return type of a handler fun. Nova itself only accepts `{ok, Req}` from a handler; see the module documentation.".
--type handler_return() :: {ok, State2 :: nova:state()} |
-                          {Module :: atom(), State :: nova:state()} |
-                          {error, Reason :: any()}.
+-doc "What a handler returns: `{ok, Req}`, or for the `ws` handler the updated websocket state, or `{stop, State}` to close the connection.".
+-type handler_return() :: {ok, Req :: cowboy_req:req()} |
+                          nova_ws_handler:nova_ws_state() |
+                          {stop, nova_ws_handler:nova_ws_state()}.
 
 -export_type([handler_return/0]).
 
@@ -93,12 +93,20 @@ start_link() ->
 -doc """
 Registers a new handler. This can then be used in a nova controller by returning a tuple where the first element is the name of the handler.
 
-Registration is asynchronous and always returns `ok`. If a handler is already registered under `Handle` the existing one is kept and an error is logged. A fun is stored as given; a `{Module, Function}` pair is stored as `fun Module:Function/3`.
+A fun is stored as given; a `{Module, Function}` pair is stored as `fun Module:Function/3`. Any other callback, such as a bare module name, is refused with `{error, invalid_callback}`.
+
+Otherwise registration is asynchronous and returns `ok`. If a handler is already registered under `Handle` the existing one is kept and an error is logged.
 """.
 -spec register_handler(Handle :: atom(), Callback :: handler_callback()) ->
-                              ok | {error, Reason :: atom()}.
+                              ok | {error, invalid_callback}.
 register_handler(Handle, Callback) ->
-    gen_server:cast(?SERVER, {register_handler, Handle, Callback}).
+    case to_fun(Callback) of
+        {ok, _Fun} ->
+            gen_server:cast(?SERVER, {register_handler, Handle, Callback});
+        error ->
+            ?LOG_ERROR(#{msg => ~"Invalid handler callback", handler => Handle, callback => Callback}),
+            {error, invalid_callback}
+    end.
 
 %%--------------------------------------------------------------------
 -doc "Unregisters a handler and makes it unavailable for all controllers.".
@@ -176,17 +184,15 @@ handle_call(_Request, _From, State) ->
                          {noreply, NewState :: term(), hibernate} |
                          {stop, Reason :: term(), NewState :: term()}.
 handle_cast({register_handler, Handle, Callback}, State) ->
-    Callback0 =
-        case Callback of
-            Callback when is_function(Callback) -> Callback;
-            {Module, Function} when is_atom(Module), is_atom(Function) -> fun Module:Function/3
-        end,
-    case ets:lookup(?HANDLERS_TABLE, Handle) of
-        [] ->
-            ?LOG_DEBUG(#{action => <<"Registered handler">>, handler => Handle}),
-            ets:insert(?HANDLERS_TABLE, {Handle, Callback0}),
+    case {to_fun(Callback), ets:lookup(?HANDLERS_TABLE, Handle)} of
+        {error, _} ->
+            ?LOG_ERROR(#{msg => ~"Invalid handler callback", handler => Handle, callback => Callback}),
             {noreply, State};
-        _ ->
+        {{ok, Fun}, []} ->
+            ?LOG_DEBUG(#{action => <<"Registered handler">>, handler => Handle}),
+            ets:insert(?HANDLERS_TABLE, {Handle, Fun}),
+            {noreply, State};
+        {{ok, _Fun}, _} ->
             ?LOG_ERROR(#{msg => <<"Another handler is already registered on that name">>, handler => Handle}),
             {noreply, State}
     end;
@@ -238,3 +244,10 @@ format_status(Status) ->
 %%%===================================================================
 %%% Internal functions
 %%%===================================================================
+
+to_fun(Callback) when is_function(Callback) ->
+    {ok, Callback};
+to_fun({Module, Function}) when is_atom(Module), is_atom(Function) ->
+    {ok, fun Module:Function/3};
+to_fun(_Callback) ->
+    error.

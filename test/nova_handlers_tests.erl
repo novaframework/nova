@@ -101,6 +101,27 @@ register_mfa_handler_test_() ->
         ?assertEqual([b], Handler([a, b, c], 2, 1))
     end}.
 
+register_invalid_callback_test_() ->
+    {setup, ?SETUP, ?CLEANUP, fun() ->
+        Pid = whereis(nova_handlers),
+        Fun = fun(_RetObj, _Callback, _Req) -> {ok, #{}} end,
+        ok = nova_handlers:register_handler(kept, Fun),
+        ?assertEqual({error, invalid_callback}, nova_handlers:register_handler(bad, my_handler_module)),
+        _ = sys:get_state(nova_handlers),
+        ?assertEqual(Pid, whereis(nova_handlers)),
+        ?assertEqual({error, not_found}, nova_handlers:get_handler(bad)),
+        ?assertEqual({ok, Fun}, nova_handlers:get_handler(kept))
+    end}.
+
+cast_invalid_callback_test_() ->
+    {setup, ?SETUP, ?CLEANUP, fun() ->
+        Pid = whereis(nova_handlers),
+        gen_server:cast(nova_handlers, {register_handler, bad, {"not", "atoms"}}),
+        _ = sys:get_state(nova_handlers),
+        ?assertEqual(Pid, whereis(nova_handlers)),
+        ?assertEqual({error, not_found}, nova_handlers:get_handler(bad))
+    end}.
+
 %%====================================================================
 %% unregister_handler/1
 %%====================================================================
