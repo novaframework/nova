@@ -89,7 +89,8 @@ register_handler(Handle, Callback) ->
 -doc "Unregisters a handler and makes it unavailable for all controllers.".
 -spec unregister_handler(Handle :: atom()) -> ok.
 unregister_handler(Handle) ->
-    gen_server:call(?SERVER, {unregister_handler, Handle}).
+    ok = gen_server:call(?SERVER, {unregister_handler, Handle}),
+    ok.
 
 %%--------------------------------------------------------------------
 -doc "Fetches the handler identified with 'Handle' and returns the callback function for it.".
@@ -99,7 +100,7 @@ get_handler(Handle) ->
     case ets:lookup(?HANDLERS_TABLE, Handle) of
         [] ->
             {error, not_found};
-        [{Handle, Callback}] ->
+        [{Handle, Callback}] when is_function(Callback) ->
             {ok, Callback}
     end.
 
@@ -163,7 +164,7 @@ handle_cast({register_handler, Handle, Callback}, State) ->
     Callback0 =
         case Callback of
             Callback when is_function(Callback) -> Callback;
-            {Module, Function} -> fun Module:Function/4
+            {Module, Function} when is_atom(Module), is_atom(Function) -> fun Module:Function/3
         end,
     case ets:lookup(?HANDLERS_TABLE, Handle) of
         [] ->
