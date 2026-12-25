@@ -59,10 +59,10 @@ The `ws` handler is the exception: it takes two arguments, the controller's retu
 
 -define(HANDLERS_TABLE, nova_handlers_table).
 
--doc "Declared return type of a handler fun. Nova itself only accepts `{ok, Req}` from a handler; see the module documentation.".
--type handler_return() :: {ok, State2 :: nova:state()} |
-                          {Module :: atom(), State :: nova:state()} |
-                          {error, Reason :: any()}.
+-doc "What a handler returns: `{ok, Req}`, or for the `ws` handler the updated websocket state, or `{stop, State}` to close the connection.".
+-type handler_return() :: {ok, Req :: cowboy_req:req()} |
+                          nova_ws_handler:nova_ws_state() |
+                          {stop, nova_ws_handler:nova_ws_state()}.
 
 -export_type([handler_return/0]).
 
