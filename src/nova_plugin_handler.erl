@@ -48,7 +48,7 @@ run_plugins([{Callback, Options}|Tl], CallbackType, Req, Env) when is_function(C
         {error, Reason} ->
             {module, Plugin} = erlang:fun_info(Callback, module),
             ?LOG_ERROR(#{msg => ~"Plugin returned an error", plugin => Plugin, reason => Reason}),
-            plugin_failed(Req#{crash_info => #{reason => Reason}}, CallbackType, Env);
+            plugin_failed(Req#{crash_info => #{class => error, reason => Reason}}, CallbackType, Env);
         Result ->
             set_state(Callback, Result),
             case Result of

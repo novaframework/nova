@@ -204,7 +204,8 @@ plugin_error_test_() ->
         Req = req([{pre_request, [plugin(P)]}]),
         {ok, Req1, Env1} = nova_plugin_handler:execute(Req, env()),
         ?assertEqual(500, maps:get(resp_status_code, Req1)),
-        ?assertEqual(#{reason => oops}, maps:get(crash_info, Req1)),
+        ?assertEqual(#{class => error, reason => oops}, maps:get(crash_info, Req1)),
+        ?assertEqual(500, element(2, nova_error_controller:server_error(Req1))),
         ?assertEqual(pre_request, maps:get(plugin_state, Env1))
     end}.
 
