@@ -156,3 +156,22 @@ code_change_test_() ->
     {setup, ?SETUP, ?CLEANUP, fun() ->
         ?assertEqual({ok, my_state}, nova_plugin_manager:code_change("1.0", my_state, []))
     end}.
+
+stop_with_state_test() ->
+    Prev = nova_test_helper:setup_nova_env(),
+    application:set_env(nova, dispatch_backend, persistent_term),
+    persistent_term:put(nova_plugins, []),
+    meck:new(test_stop_plugin, [non_strict, no_link]),
+    meck:expect(test_stop_plugin, plugin_info, fun() ->
+        #{title => <<"Stop Plugin">>, version => <<"1.0.0">>}
+    end),
+    meck:expect(test_stop_plugin, init, fun() -> #{started => true} end),
+    meck:expect(test_stop_plugin, stop, fun(_State) -> ok end),
+    {ok, Pid} = nova_plugin_manager:start_link(),
+    ok = nova_plugin_manager:add_plugin(test_stop_plugin),
+    _ = sys:get_state(Pid),
+    gen_server:stop(Pid),
+    ?assert(meck:called(test_stop_plugin, stop, [#{started => true}])),
+    meck:unload(test_stop_plugin),
+    persistent_term:erase(nova_plugins),
+    nova_test_helper:cleanup_nova_env(Prev).

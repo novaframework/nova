@@ -55,7 +55,7 @@ start_link() ->
 
 %%--------------------------------------------------------------------
 -doc """
-Adds a plugin to the manager. The plugin module must implement the plugin_info/0 function returning #\{title := Title, version := Version\}. Optionally it can implement init/0 returning the initial state for the plugin, and stop/0 for cleaning up when the manager terminates.
+Adds a plugin to the manager. The plugin module must implement the plugin_info/0 function returning #\{title := Title, version := Version\}. Optionally it can implement init/0 returning the initial state for the plugin, and stop/1 for cleaning up when the manager terminates. stop/1 gets the plugin's current state; a plugin with only stop/0 has that called instead.
 """.
 -spec add_plugin({Class :: atom(), Module :: atom(), Opts :: map()} |
                  Module :: atom() | Callback :: function()) ->
@@ -204,9 +204,7 @@ handle_info(_Info, State) ->
                 State :: term()) -> any().
 terminate(_Reason, _State) ->
     %% Stop all plugins and clean state
-    Plugins = ets:tab2list(?TABLE),
-    [ Plugin:stop() || #plugin{module = Plugin} <- Plugins,
-                       erlang:function_exported(Plugin, stop, 0) ],
+    [stop_plugin(Plugin) || Plugin <- ets:tab2list(?TABLE)],
     ets:delete(?TABLE),
     ok.
 
@@ -224,3 +222,10 @@ code_change(_OldVsn, State, _Extra) ->
 %%%===================================================================
 %%% Internal functions
 %%%===================================================================
+
+stop_plugin(#plugin{module = Module, state = State}) ->
+    case {erlang:function_exported(Module, stop, 1), erlang:function_exported(Module, stop, 0)} of
+        {true, _} -> Module:stop(State);
+        {false, true} -> Module:stop();
+        {false, false} -> ok
+    end.
