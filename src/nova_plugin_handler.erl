@@ -45,10 +45,10 @@ run_plugins([{Callback, Options}|Tl], CallbackType, Req, Env) when is_function(C
                     Req1 = handle_reply(Reply, Req0),
                     run_plugins(Tl, CallbackType, Req1, Env);
                 {break, Req0, _State0} ->
-                    {ok, Req0};
+                    {ok, Req0, Env#{plugin_state => CallbackType}};
                 {break, Reply, Req0, _State0} ->
                     Req1 = handle_reply(Reply, Req0),
-                    {ok, Req1};
+                    {ok, Req1, Env#{plugin_state => CallbackType}};
                 {stop, Req0, _State0} ->
                     {stop, Req0};
                 {stop, Reply, Req0, _State0} ->
