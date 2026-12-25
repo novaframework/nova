@@ -16,7 +16,7 @@ You can create your own handlers to support custom response types or behaviors. 
 
 ```erlang
 -module(my_console_handler).
--export([handle_console/4]).
+-export([handle_console/3]).
 
 handle_console({_Type, Format, Args}, _Callback, Req) ->
     io:format(Format, Args),

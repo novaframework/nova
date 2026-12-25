@@ -41,7 +41,7 @@ The controller modules then need to provide the `routes/2` callback, like
 this (note the extra `Options` argument):
 
 ```erlang
--module(my_controller).
+%% my_controller.erl
 -behaviour(nova_controller).
 
 -export([routes/2]).
@@ -216,7 +216,7 @@ The most simple way to implement a security function is to return a boolean valu
 
 
 ```erlang
--module(security_controller).
+%% security_controller.erl
 -export([do_security/1]).
 
 do_security(Req) ->
@@ -235,7 +235,7 @@ get_user(Req) ->
 Once the security function has been called, the data will be available in the `Req` object under the `auth_data` key.
 
 ```erlang
--module(my_controller).
+%% my_controller.erl
 -export([main/1]).
 
 main(Req = #{auth_data := User}) ->
