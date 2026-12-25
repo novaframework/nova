@@ -94,10 +94,11 @@ register_duplicate_handler_test_() ->
 
 register_mfa_handler_test_() ->
     {setup, ?SETUP, ?CLEANUP, fun() ->
-        nova_handlers:register_handler(mfa_test, {lists, reverse}),
+        nova_handlers:register_handler(mfa_test, {lists, sublist}),
         _ = sys:get_state(nova_handlers),
         {ok, Handler} = nova_handlers:get_handler(mfa_test),
-        ?assert(is_function(Handler))
+        ?assert(is_function(Handler, 3)),
+        ?assertEqual([b], Handler([a, b, c], 2, 1))
     end}.
 
 %%====================================================================
