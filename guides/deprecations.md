@@ -25,6 +25,13 @@ of `{Module, Function}` in Nova.
 
 ### Behaviour changes to be aware of
 
+- **`nova_jsonlogger` encodes lists as JSON arrays unless they are printable strings.**
+  A printable charlist stays a JSON string, including UTF-8 byte lists from
+  `binary_to_list/1` and codepoint lists. Lists of binaries and other
+  non-printable lists become JSON arrays instead of being concatenated or
+  emitted as raw bytes. OTP report terms such as `[{hej, "hopp"}]` that used to
+  render as one string now render as an array of strings.
+
 - **A plugin `break` is a deprecated alias of `stop`.** `{break, Req, State}`
   and `{break, Reply, Req, State}` now end the request exactly like the `stop`
   forms, and Nova logs a warning the first time each plugin module returns one.
