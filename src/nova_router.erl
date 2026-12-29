@@ -130,8 +130,11 @@ compile(Apps, DispatchKey) ->
 -spec execute(Req, Env :: cowboy_middleware:env()) -> {ok, Req, Env0} | {stop, Req}
                                                           when Req::cowboy_req:req(),
                                                                Env0::cowboy_middleware:env().
-execute(Req = #{host := Host, path := Path, method := Method}, Env) ->
+execute(Req0 = #{host := Host, path := Path, method := Method}, Env) ->
     StorageBackend = storage_backend(),
+    %% Set here and not in nova_stream_h, whose init/3 runs in the connection
+    %% process. nova_session only casts session events from this process.
+    Req = Req0#{nova_session_owner => self()},
     Dispatch = StorageBackend:get(dispatch_key(Env)),
     case nova_routing_trie:find(Host, Path, Method, Dispatch) of
         {error, not_found} ->
