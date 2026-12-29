@@ -123,6 +123,21 @@ jsonify(P) when is_pid(P) -> jsonify(pid_to_list(P));
 jsonify(P) when is_port(P) -> jsonify(port_to_list(P));
 jsonify(F) when is_function(F) -> jsonify(erlang:fun_to_list(F));
 jsonify(L) when is_list(L) ->
+    case is_proper_list(L) of
+        false ->
+            jsonify_fallback(L);
+        true ->
+            jsonify_list(L)
+    end;
+jsonify({M, F, A}) when is_atom(M), is_atom(F), is_integer(A) ->
+    <<(atom_to_binary(M, utf8))/binary, $:, (atom_to_binary(F, utf8))/binary, $/, (integer_to_binary(A))/binary>>;
+jsonify(Any) ->
+    jsonify_fallback(Any).
+
+jsonify_fallback(Term) ->
+    unicode:characters_to_binary(io_lib:format("~0p", [Term])).
+
+jsonify_list(L) ->
     case io_lib:printable_unicode_list(L) of
         true ->
             try list_to_binary(L) of
@@ -135,34 +150,42 @@ jsonify(L) when is_list(L) ->
                 error:badarg -> unicode:characters_to_binary(L)
             end;
         false ->
-            try
-                case lists:all(fun erlang:is_integer/1, L) of
-                    true ->
-                        % shortcut: a flat integer list whose bytes decode to printable UTF-8 is treated as a string (keeps binary_to_list/1 UTF-8 text intact); upgrade if integer-list fields are misread as strings.
-                        Bytes = try list_to_binary(L) catch _:_ -> not_bytes end,
-                        case Bytes of
-                            B when is_binary(B) ->
-                                case unicode:characters_to_list(B, utf8) of
-                                    Decoded when is_list(Decoded) ->
-                                        case io_lib:printable_unicode_list(Decoded) of
-                                            true -> B;
-                                            false -> [jsonify(V) || V <- L]
-                                        end;
-                                    _ -> [jsonify(V) || V <- L]
-                                end;
-                            _ -> [jsonify(V) || V <- L]
-                        end;
-                    false ->
-                        [jsonify(V) || V <- L]
-                end
-            catch
-                _:_ -> unicode:characters_to_binary(io_lib:format("~0p", [L]))
+            case all_integers(L) of
+                true -> jsonify_integer_list(L);
+                false -> [jsonify(V) || V <- L]
             end
-    end;
-jsonify({M, F, A}) when is_atom(M), is_atom(F), is_integer(A) ->
-    <<(atom_to_binary(M, utf8))/binary, $:, (atom_to_binary(F, utf8))/binary, $/, (integer_to_binary(A))/binary>>;
-jsonify(Any) ->
-    unicode:characters_to_binary(io_lib:format("~0p", [Any])).
+    end.
+
+jsonify_integer_list(L) ->
+    try list_to_binary(L) of
+        B ->
+            case is_printable_utf8(B) of
+                true -> B;
+                false -> [jsonify(V) || V <- L]
+            end
+    catch
+        error:badarg -> [jsonify(V) || V <- L]
+    end.
+
+is_printable_utf8(B) ->
+    case unicode:characters_to_list(B, utf8) of
+        L when is_list(L) -> io_lib:printable_unicode_list(L);
+        _ -> false
+    end.
+
+is_proper_list([]) ->
+    true;
+is_proper_list([_ | T]) ->
+    is_proper_list(T);
+is_proper_list(_) ->
+    false.
+
+all_integers([]) ->
+    true;
+all_integers([I | T]) when is_integer(I) ->
+    all_integers(T);
+all_integers(_) ->
+    false.
 
 apply_format_funs(Data, #{format_funs := Callbacks}) ->
     maps:fold(
@@ -428,11 +451,21 @@ jsonify_list_values_test() ->
     %% UTF-8 byte lists (binary_to_list result) remain JSON strings
     ?assertEqual(<<"café"/utf8>>, jsonify(binary_to_list(<<"café"/utf8>>))),
     ?assertEqual(<<"Привет"/utf8>>, jsonify(binary_to_list(<<"Привет"/utf8>>))),
+    %% a flat integer list that is valid printable UTF-8 stays a JSON string
+    ?assertEqual(<<"П"/utf8>>, jsonify([208, 159])),
+    %% an improper list falls back to the ~0p string
+    ?assert(is_binary(jsonify([1 | 2]))),
     Event = #{level => info,
               msg => {report, #{urls => [<<"https://a/tsr">>, <<"https://b/tsr">>]}},
               meta => #{}},
     {ok, Decoded} = thoas:decode(format(Event, #{})),
     ?assertEqual([<<"https://a/tsr">>, <<"https://b/tsr">>], maps:get(<<"urls">>, Decoded)).
+
+jsonify_key_test() ->
+    Event = #{level => info, msg => {report, #{[1, 2, 3] => value}}, meta => #{}},
+    {ok, Decoded} = thoas:decode(format(Event, #{})),
+    ?assertEqual(<<"value">>, maps:get(<<"[1,2,3]">>, Decoded)),
+    ?assert(maps:is_key(<<"[1,2,3]">>, Decoded)).
 
 format_keyval_list_test() ->
     Event = #{level => info, msg => {report, [{key, <<"val">>}]}, meta => #{}},
