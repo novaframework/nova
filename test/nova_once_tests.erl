@@ -60,3 +60,23 @@ concurrent_test() ->
     after
         nova_once:forget(Key)
     end.
+
+%% A table that a process made before Nova started is taken over by init/0,
+%% and keeps its keys when that process goes.
+init_takes_table_test() ->
+    Self = self(),
+    true = ets:whereis(nova_once) =:= undefined orelse ets:delete(nova_once),
+    Key = {?MODULE, make_ref()},
+    Maker = spawn(fun() -> nova_once:first({?MODULE, made}), Self ! made, receive stop -> ok end end),
+    receive made -> ok end,
+    ?assertEqual(Maker, ets:info(nova_once, owner)),
+    ok = nova_once:init(),
+    ?assertEqual(Self, ets:info(nova_once, owner)),
+    ?assert(nova_once:first(Key)),
+    Ref = monitor(process, Maker),
+    Maker ! stop,
+    receive {'DOWN', Ref, process, Maker, _} -> ok end,
+    ?assertNot(nova_once:first(Key)),
+    ok = nova_once:init(),
+    ?assertNot(nova_once:first(Key)),
+    nova_once:forget(Key).

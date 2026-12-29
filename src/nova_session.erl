@@ -21,6 +21,8 @@
 
 -include_lib("kernel/include/logger.hrl").
 
+-define(COOKIE_OPTS, [path, domain, secure, http_only, same_site]).
+
 %%%===================================================================
 %%% Callbacks
 %%%===================================================================
@@ -104,7 +106,8 @@ Signs a user out: deletes the whole session and clears the session cookie.
 The returned request carries a fresh session id, and is the one to use for
 what follows in the same request: a `set/3` on it starts a new session. A
 `set/3` on the request that was passed in writes under the id that was just
-deleted, which the client no longer holds.
+deleted, which the client no longer holds. A request without a session is
+returned as it is, with no session id.
 
 ```erlang
 logout(Req) ->
@@ -204,8 +207,8 @@ merge_cookie_opts([_ | Rest], Opts) ->
 -spec validate_cookie_config() -> ok.
 validate_cookie_config() ->
     ok = check_opts(),
-    ok = check_host_prefix(),
     Name = nova_config:get_env(session_cookie_name, default_cookie_name()),
+    ok = check_host_prefix(Name),
     Opts = cookie_opts_for(~"http"),
     Valid = is_binary(Name) andalso valid_cookie(Name, Opts) andalso
         try cow_cookie:setcookie(Name, ~"x", Opts) of
@@ -222,40 +225,49 @@ validate_cookie_config() ->
 check_opts() ->
     case nova_config:get_env(session_cookie_opts, #{}) of
         #{} = Configured ->
-            refuse_dropped(dropped_opts(Configured));
+            ok = refuse_unknown(lists:sort([Key || Key := _ <- Configured, not lists:member(Key, ?COOKIE_OPTS)])),
+            refuse_bad_values(lists:sort([Key || Key := Value <- Configured,
+                                                 merge_cookie_opts([{Key, Value}], #{}) =:= #{}]));
         _ ->
             ?LOG_ERROR(#{msg => ~"session_cookie_opts is not a map",
                          setting => session_cookie_opts}),
             erlang:error({invalid_setting, session_cookie_opts, not_a_map})
     end.
 
--spec dropped_opts(map()) -> [term()].
-dropped_opts(Configured) ->
-    lists:sort([Key || Key := Value <- Configured, merge_cookie_opts([{Key, Value}], #{}) =:= #{}]).
-
--spec refuse_dropped([term()]) -> ok.
-refuse_dropped([]) ->
+-spec refuse_unknown([term()]) -> ok.
+refuse_unknown([]) ->
     ok;
-refuse_dropped(Options) ->
+refuse_unknown(Options) ->
     ?LOG_ERROR(#{msg => ~"session_cookie_opts has options the session cookie does not take",
                  setting => session_cookie_opts, options => Options}),
     erlang:error({invalid_setting, session_cookie_opts, {not_taken, Options}}).
 
--spec check_host_prefix() -> ok.
-check_host_prefix() ->
-    Named = nova_config:get_env(session_cookie_name, undefined) =/= undefined,
-    case Named orelse nova:get_environment() =:= dev of
-        true -> ok;
-        false -> refuse_prefix_conflicts(prefix_conflicts())
-    end.
-
--spec refuse_prefix_conflicts([domain | path | secure]) -> ok.
-refuse_prefix_conflicts([]) ->
+-spec refuse_bad_values([term()]) -> ok.
+refuse_bad_values([]) ->
     ok;
-refuse_prefix_conflicts(Options) ->
+refuse_bad_values(Options) ->
+    ?LOG_ERROR(#{msg => ~"session_cookie_opts has options with a value of the wrong type",
+                 setting => session_cookie_opts, options => Options}),
+    erlang:error({invalid_setting, session_cookie_opts, {invalid_value, Options}}).
+
+-spec check_host_prefix(term()) -> ok.
+check_host_prefix(<<"__Host-", _/binary>>) ->
+    Named = nova_config:get_env(session_cookie_name, undefined) =/= undefined,
+    refuse_prefix_conflicts(prefix_conflicts(), Named);
+check_host_prefix(_Name) ->
+    ok.
+
+-spec refuse_prefix_conflicts([domain | path | secure], boolean()) -> ok.
+refuse_prefix_conflicts([], _Named) ->
+    ok;
+refuse_prefix_conflicts(Options, false) ->
     ?LOG_ERROR(#{msg => ~"session_cookie_opts conflicts with the __Host- cookie prefix: set session_cookie_name or drop the options",
                  setting => session_cookie_opts, options => Options, requires => session_cookie_name}),
-    erlang:error({invalid_setting, session_cookie_opts, {requires, session_cookie_name}}).
+    erlang:error({invalid_setting, session_cookie_opts, {requires, session_cookie_name}});
+refuse_prefix_conflicts(Options, true) ->
+    ?LOG_ERROR(#{msg => ~"session_cookie_opts conflicts with the __Host- prefix of session_cookie_name: drop the options or the prefix",
+                 setting => session_cookie_opts, options => Options}),
+    erlang:error({invalid_setting, session_cookie_opts, {conflicts_with, session_cookie_name}}).
 
 -spec prefix_conflicts() -> [domain | path | secure].
 prefix_conflicts() ->

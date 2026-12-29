@@ -486,8 +486,10 @@ validate_test_() ->
       fun bad_names/0,
       fun bad_values/0,
       fun prefix_conflicts/0,
+      fun named_prefix_conflicts/0,
       fun prefix_fits/0,
       fun dropped_opts/0,
+      fun bad_opt_values/0,
       fun opts_not_a_map/0,
       fun same_site_none/0,
       fun secure_prefix/0
@@ -535,6 +537,19 @@ prefix_conflicts() ->
                       nova_session:validate_cookie_config())
      end || Opts <- [#{domain => ~"example.com"}, #{path => ~"/app"}, #{secure => false}]].
 
+%% A __Host- name that is set, in any environment, is held to the same rules.
+named_prefix_conflicts() ->
+    application:set_env(nova, session_cookie_name, ~"__Host-sid"),
+    [begin
+         application:set_env(nova, environment, Env),
+         application:set_env(nova, session_cookie_opts, Opts),
+         ?assertError({invalid_setting, session_cookie_opts, {conflicts_with, session_cookie_name}},
+                      nova_session:validate_cookie_config())
+     end || Env <- [prod, dev],
+            Opts <- [#{domain => ~"example.com"}, #{path => ~"/app"}, #{secure => false}]],
+    application:set_env(nova, session_cookie_opts, #{path => ~"/", secure => true}),
+    ?assertEqual(ok, nova_session:validate_cookie_config()).
+
 prefix_fits() ->
     application:set_env(nova, session_cookie_opts, #{path => ~"/", secure => true, same_site => strict}),
     ?assertEqual(ok, nova_session:validate_cookie_config()),
@@ -548,11 +563,23 @@ prefix_fits() ->
     application:set_env(nova, environment, dev),
     ?assertEqual(ok, nova_session:validate_cookie_config()).
 
-%% What cookie_opts/1 leaves out is refused when Nova starts.
+%% An option the cookie does not take is refused when Nova starts.
 dropped_opts() ->
     [begin
          application:set_env(nova, session_cookie_opts, Opts),
          ?assertError({invalid_setting, session_cookie_opts, {not_taken, Keys}},
+                      nova_session:validate_cookie_config())
+     end || {Opts, Keys} <- [{#{max_age => 3600}, [max_age]},
+                             {#{~"path" => ~"/"}, [~"path"]},
+                             {#{unknown => 1, path => ~"/", max_age => infinity}, [max_age, unknown]},
+                             {#{unknown => 1, secure => yes}, [unknown]}]].
+
+%% So is one the cookie takes, with a value of the wrong type.
+bad_opt_values() ->
+    application:set_env(nova, session_cookie_name, ~"sid"),
+    [begin
+         application:set_env(nova, session_cookie_opts, Opts),
+         ?assertError({invalid_setting, session_cookie_opts, {invalid_value, Keys}},
                       nova_session:validate_cookie_config())
      end || {Opts, Keys} <- [{#{same_site => ~"strict"}, [same_site]},
                              {#{same_site => sideways}, [same_site]},
@@ -560,9 +587,7 @@ dropped_opts() ->
                              {#{domain => 'example.com'}, [domain]},
                              {#{secure => yes}, [secure]},
                              {#{http_only => 0}, [http_only]},
-                             {#{max_age => 3600}, [max_age]},
-                             {#{~"path" => ~"/"}, [~"path"]},
-                             {#{unknown => 1, path => ~"/", max_age => infinity}, [max_age, unknown]}]].
+                             {#{secure => yes, path => "/", http_only => true}, [path, secure]}]].
 
 opts_not_a_map() ->
     application:set_env(nova, session_cookie_opts, [{secure, true}]),
