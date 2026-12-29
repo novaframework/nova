@@ -337,12 +337,12 @@ cookie_opts_test_() ->
 opts_prod() ->
     application:set_env(nova, environment, prod),
     ?assertEqual(#{path => ~"/", http_only => true, same_site => lax, secure => true},
-                 nova_session:cookie_opts(#{scheme => ~"http"})).
+                 nova_session:cookie_opts(~"http")).
 
 opts_dev() ->
     application:set_env(nova, environment, dev),
-    ?assertMatch(#{secure := false}, nova_session:cookie_opts(#{scheme => ~"http"})),
-    ?assertMatch(#{secure := true}, nova_session:cookie_opts(#{scheme => ~"https"})).
+    ?assertMatch(#{secure := false}, nova_session:cookie_opts(~"http")),
+    ?assertMatch(#{secure := true}, nova_session:cookie_opts(~"https")).
 
 %% A value of the wrong type leaves the default in place.
 opts_configured() ->
@@ -350,24 +350,24 @@ opts_configured() ->
     application:set_env(nova, session_cookie_opts,
                         #{same_site => strict, path => "/x", http_only => false, domain => ~"example.com"}),
     ?assertMatch(#{same_site := strict, path := ~"/", http_only := false, domain := ~"example.com"},
-                 nova_session:cookie_opts(#{scheme => ~"http"})).
+                 nova_session:cookie_opts(~"http")).
 
 %% A browser only keeps a __Host- cookie that is Secure, has Path=/ and no
 %% Domain, so those win over session_cookie_opts.
 opts_host_prefix() ->
     application:set_env(nova, session_cookie_opts,
                         #{domain => ~"example.com", path => ~"/app", secure => false, same_site => strict}),
-    Opts = nova_session:cookie_opts(#{scheme => ~"http"}),
+    Opts = nova_session:cookie_opts(~"http"),
     ?assertEqual(#{path => ~"/", http_only => true, same_site => strict, secure => true}, Opts),
     application:set_env(nova, environment, dev),
     application:set_env(nova, session_cookie_name, ~"__Host-sid"),
-    ?assertEqual(Opts, nova_session:cookie_opts(#{scheme => ~"http"})).
+    ?assertEqual(Opts, nova_session:cookie_opts(~"http")).
 
 %% The cookie ends with the browser session, also when the options ask for
 %% a Max-Age.
 opts_no_max_age() ->
     application:set_env(nova, session_cookie_opts, #{max_age => 3600}),
-    ?assertNot(is_map_key(max_age, nova_session:cookie_opts(#{scheme => ~"https"}))).
+    ?assertNot(is_map_key(max_age, nova_session:cookie_opts(~"https"))).
 
 %%--------------------------------------------------------------------
 %% The name of the cookie and the session id a request presents
@@ -408,7 +408,7 @@ name_outside_dev() ->
 name_in_dev() ->
     application:set_env(nova, environment, dev),
     ?assertEqual(~"session_id", nova_session:cookie_name()),
-    ?assertMatch(#{secure := false}, nova_session:cookie_opts(#{scheme => ~"http"})).
+    ?assertMatch(#{secure := false}, nova_session:cookie_opts(~"http")).
 
 name_configured() ->
     application:set_env(nova, session_cookie_name, ~"sid"),
@@ -558,7 +558,7 @@ prefix_fits() ->
     application:set_env(nova, session_cookie_name, ~"session_id"),
     ?assertEqual(ok, nova_session:validate_cookie_config()),
     ?assertMatch(#{domain := ~"example.com", path := ~"/app", secure := false},
-                 nova_session:cookie_opts(#{scheme => ~"http"})),
+                 nova_session:cookie_opts(~"http")),
     application:unset_env(nova, session_cookie_name),
     application:set_env(nova, environment, dev),
     ?assertEqual(ok, nova_session:validate_cookie_config()).

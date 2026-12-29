@@ -125,7 +125,7 @@ delete(Req) ->
             notify(Req, {deleted, NewSessionId}),
             Req0 = case stream_handled(Req) of
                        true -> Req;
-                       false -> set_cookie(<<>>, (cookie_opts(Req))#{max_age => 0}, Req)
+                       false -> set_cookie(<<>>, (cookie_opts(maps:get(scheme, Req, ~"http")))#{max_age => 0}, Req)
                    end,
             {ok, with_session_id(NewSessionId, Req0)};
         _ ->
@@ -163,23 +163,19 @@ cookie_name() ->
 
 -spec default_cookie_name() -> binary().
 default_cookie_name() ->
-    case nova:get_environment() =:= dev of
-        true -> ~"session_id";
-        false -> ~"__Host-session_id"
+    case nova:get_environment() of
+        dev -> ~"session_id";
+        _ -> ~"__Host-session_id"
     end.
 
 -doc false.
 -spec needs_https() -> boolean().
 needs_https() ->
-    enabled() andalso maps:get(secure, cookie_opts_for(~"http"), false).
+    enabled() andalso maps:get(secure, cookie_opts(~"http"), false).
 
 -doc false.
--spec cookie_opts(cowboy_req:req()) -> cow_cookie:cookie_opts().
-cookie_opts(Req) ->
-    cookie_opts_for(maps:get(scheme, Req, ~"http")).
-
--spec cookie_opts_for(binary()) -> cow_cookie:cookie_opts().
-cookie_opts_for(Scheme) ->
+-spec cookie_opts(Scheme :: binary()) -> cow_cookie:cookie_opts().
+cookie_opts(Scheme) ->
     Secure = nova:get_environment() =/= dev orelse Scheme =:= ~"https",
     Defaults = #{path => ~"/", http_only => true, same_site => lax, secure => Secure},
     Opts = case nova_config:get_env(session_cookie_opts, #{}) of
@@ -209,7 +205,7 @@ validate_cookie_config() ->
     ok = check_opts(),
     Name = nova_config:get_env(session_cookie_name, default_cookie_name()),
     ok = check_host_prefix(Name),
-    Opts = cookie_opts_for(~"http"),
+    Opts = cookie_opts(~"http"),
     Valid = is_binary(Name) andalso valid_cookie(Name, Opts) andalso
         try cow_cookie:setcookie(Name, ~"x", Opts) of
             _ -> true

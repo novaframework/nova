@@ -315,13 +315,17 @@ websocket_echo(Config) ->
 %% the callback writes is there on its next request.
 websocket_session_write(Config) ->
     {ok, Socket, Response} = ws_upgrade(Config, "/session/ws"),
-    {match, [Id]} = re:run(Response, ~"set-cookie: __Host-session_id=([^;\r]+)",
-                           [caseless, {capture, all_but_first, list}]),
+    Id = cookie_id(Response),
     ok = ws_send(Socket, ~"write"),
     ?assertEqual(~"written", ws_recv(Socket)),
     gen_tcp:close(Socket),
     {200, _Headers, Body} = get(Config, "/session/get", [{"cookie", "__Host-session_id=" ++ Id}]),
     ?assertEqual(#{~"value" => ~"from-ws"}, json(Body)).
+
+cookie_id(Response) ->
+    case re:run(Response, ~"set-cookie: __Host-session_id=([^;\r]+)", [caseless, {capture, all_but_first, list}]) of
+        {match, [Id]} when is_list(Id) -> Id
+    end.
 
 %% A process spawned with the request must not message the connection, which
 %% runs the websocket by then.

@@ -40,7 +40,7 @@ assert_session_cookie_kept(Cookie) ->
 sessions_off_test() ->
     application:set_env(nova, use_sessions, false),
     try
-        {[{req, Req}], _} = nova_stream_h:init(1, #{ref => ?MODULE, headers => #{}}, #{stream_handlers => [?MODULE]}),
+        {[{req, Req}], _} = nova_stream_h:init(1, bare_req(), #{stream_handlers => [?MODULE]}),
         ?assertNot(is_map_key(nova_session_id, Req)),
         ?assertNot(is_map_key(resp_cookies, Req))
     after
@@ -72,6 +72,9 @@ malformed_cookie_header_over_a_socket_test_() ->
 req(Cookie) ->
     #{ref => ?MODULE,
       headers => #{~"cookie" => Cookie, ~"authorization" => <<"Bearer " ?TOKEN>>}}.
+
+bare_req() ->
+    #{ref => ?MODULE, headers => #{}}.
 
 -spec too_many_cookies() -> binary().
 too_many_cookies() ->

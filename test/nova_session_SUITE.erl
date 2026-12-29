@@ -255,7 +255,8 @@ session_id(Headers) ->
     Rest.
 
 attributes_of(Cookie) ->
-    [string:trim(Attribute) || Attribute <- tl(string:split(Cookie, ";", all))].
+    [_Value | Attributes] = string:split(Cookie, ";", all),
+    [string:trim(Attribute) || Attribute <- Attributes].
 
 log(#{msg := Msg}, #{config := #{test_pid := Pid}}) ->
     Pid ! {logged, Msg},

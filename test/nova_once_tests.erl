@@ -36,7 +36,7 @@ no_persistent_term_test() ->
 %% A full table tells every new key false and keeps the keys it has.
 full_test() ->
     ok = nova_once:init(),
-    Room = 10000 - ets:info(nova_once, size),
+    Room = case ets:info(nova_once, size) of Size when is_integer(Size) -> 10000 - Size end,
     Keys = [{?MODULE, full, N} || N <- lists:seq(1, Room)],
     Late = {?MODULE, make_ref()},
     try

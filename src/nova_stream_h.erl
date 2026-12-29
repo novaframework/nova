@@ -136,10 +136,10 @@ session_event(_Event, Session) ->
 
 session_cookie(Headers, State = #state{session = #session{issue = true, current = SessionId} = Session,
                                        req = Req}) ->
-    {with_cookie(SessionId, nova_session:cookie_opts(Req), Headers),
+    {with_cookie(SessionId, nova_session:cookie_opts(maps:get(scheme, Req, ~"http")), Headers),
      State#state{session = Session#session{presented = SessionId, issue = false, expire = false}}};
 session_cookie(Headers, State = #state{session = #session{expire = true} = Session, req = Req}) ->
-    {with_cookie(<<>>, (nova_session:cookie_opts(Req))#{max_age => 0}, Headers),
+    {with_cookie(<<>>, (nova_session:cookie_opts(maps:get(scheme, Req, ~"http")))#{max_age => 0}, Headers),
      State#state{session = Session#session{presented = undefined, expire = false}}};
 session_cookie(Headers, State) ->
     {Headers, State}.
